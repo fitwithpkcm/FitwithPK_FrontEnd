@@ -3,16 +3,21 @@ import { Flame, RefreshCw, AlertTriangle } from "lucide-react";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 import {
   ACTIVITY_LEVELS, DEFAULT_ACTIVITY_LEVEL, DEFAULT_MACRO_SPLIT, GOAL_ADJUST_PRESETS,
-  MACRO_PRESETS, NutritionTarget, applyGoalAdjust, isMacroSplitValid, macroGrams,
-  macroSplitTotal, tdeeFromBmr,
+  MACRO_PRESETS, NutritionTarget, REGISTRATION_BASIS, applyGoalAdjust, isMacroSplitValid,
+  macroGrams, macroSplitTotal, tdeeFromBmr,
 } from "../../lib/nutrition";
 
-// Builds a daily calorie + macro target from the client's latest weekly
-// measurement (BMR) → activity level → goal adjustment → macro % split.
+// Builds a daily calorie + macro target from the client's BMR (latest weekly
+// measurement, or the registration body measurements when there is no weekly
+// update yet) → activity level → goal adjustment → macro % split.
 // Fully controlled: the parent owns `value` and persists it.
 
 interface CalorieMacroTargetCardProps {
   bmr: number | null;
+  /** where `bmr` came from (see resolveBmrBasis) */
+  bmrSource?: "weekly" | "registration" | null;
+  /** weight (kg) the BMR was calculated from, for the "from …" caption */
+  bmrWeight?: number;
   latestMeasurement?: IBodyMeasurement;
   value?: NutritionTarget;
   onChange: (n: NutritionTarget | undefined) => void;
@@ -20,7 +25,7 @@ interface CalorieMacroTargetCardProps {
   bare?: boolean;
 }
 
-export default function CalorieMacroTargetCard({ bmr, latestMeasurement, value, onChange, bare }: CalorieMacroTargetCardProps) {
+export default function CalorieMacroTargetCard({ bmr, bmrSource, bmrWeight, latestMeasurement, value, onChange, bare }: CalorieMacroTargetCardProps) {
   const draft: NutritionTarget = value ?? {
     activityLevel: DEFAULT_ACTIVITY_LEVEL, goalAdjustPct: 0, calories: 0, ...DEFAULT_MACRO_SPLIT,
   };
@@ -31,6 +36,7 @@ export default function CalorieMacroTargetCard({ bmr, latestMeasurement, value, 
   const splitValid = isMacroSplitValid(draft);
   const stale = !!value && !!latestMeasurement?.DateRange && !!draft.basisDate
     && latestMeasurement.DateRange !== draft.basisDate;
+  const basisLabel = draft.basisDate === REGISTRATION_BASIS ? "the registration measurements" : draft.basisDate;
 
   const patch = (p: Partial<NutritionTarget>) => onChange({ ...draft, ...p });
   const setActivity = (activityLevel: string) =>
@@ -50,8 +56,10 @@ export default function CalorieMacroTargetCard({ bmr, latestMeasurement, value, 
         </div>
         <p className="text-sm text-gray-400 mb-4">
           {bmr == null
-            ? "Needs the client's height + age on file and at least one weekly update before a target can be built."
-            : "Build a daily calorie + macro target from this client's latest weekly measurement."}
+            ? "Needs the client's registration weight, height, date of birth and gender (or a weekly update) before a target can be built."
+            : bmrSource === "registration"
+              ? "No weekly update yet — build a daily calorie + macro target from this client's registration measurements."
+              : "Build a daily calorie + macro target from this client's latest weekly measurement."}
         </p>
         <button
           disabled={bmr == null}
@@ -85,7 +93,9 @@ export default function CalorieMacroTargetCard({ bmr, latestMeasurement, value, 
         <div className="bg-blue-50 border border-blue-100 rounded-lg p-3">
           <p className="text-xs text-blue-700 font-medium">BMR</p>
           <p className="text-xl font-bold text-blue-800">{bmr != null ? Math.round(bmr) : "—"} <span className="text-xs font-normal">cal/day</span></p>
-          {latestMeasurement?.DateRange && (
+          {bmrSource === "registration" ? (
+            <p className="text-[11px] text-blue-500">from registration{bmrWeight ? ` · ${bmrWeight} kg` : ""}</p>
+          ) : latestMeasurement?.DateRange && (
             <p className="text-[11px] text-blue-500">from {latestMeasurement.DateRange}{latestMeasurement.Weight ? ` · ${latestMeasurement.Weight} kg` : ""}</p>
           )}
         </div>
@@ -99,7 +109,7 @@ export default function CalorieMacroTargetCard({ bmr, latestMeasurement, value, 
       {stale && (
         <div className="flex items-start gap-2 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
           <AlertTriangle size={13} className="mt-0.5 flex-shrink-0" />
-          <span>A newer weekly measurement ({latestMeasurement?.DateRange}) exists since this target was set ({draft.basisDate}). Recalculate to use it.</span>
+          <span>A newer weekly measurement ({latestMeasurement?.DateRange}) exists since this target was set from {basisLabel}. Recalculate to use it.</span>
         </div>
       )}
 

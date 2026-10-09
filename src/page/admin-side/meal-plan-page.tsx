@@ -51,7 +51,10 @@ import { getDietPlan, getWeeklyUpdate } from "../../services/UpdateServices";
 import { addDietPlan } from "../../services/AdminServices";
 import { IdDietPlan } from "../../interface/IDietPlan";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
-import { NutritionTarget, macroGrams, targetStatus, isMacroSplitValid } from "../../lib/nutrition";
+import { getLoggedUserDetails } from "../../services/ProfileService";
+import {
+  NutritionTarget, REGISTRATION_BASIS, macroGrams, targetStatus, isMacroSplitValid, resolveBmrBasis,
+} from "../../lib/nutrition";
 import CalorieMacroTargetCard from "../../components/nutrition/CalorieMacroTargetCard";
 
 // ─────────────────────────────────────────────────────────────────
@@ -1373,6 +1376,15 @@ export default function AdminMealPlanPage() {
   });
   const latestClientMeasurement = clientWeeklyMeasurements?.[clientWeeklyMeasurements.length - 1];
 
+  // Registration (onboarding) body measurements — the BMR fallback for a client
+  // who hasn't submitted a weekly update yet.
+  const { data: clientProfile } = useQuery<Partial<IUser> | undefined>({
+    queryKey: ["meal-plan-client-profile", selectedUserId],
+    enabled: !!selectedUserId,
+    queryFn: () => getLoggedUserDetails({ IdUser: selectedUserId! }).then(res => res.data.data?.[0]),
+  });
+  const bmrBasis = resolveBmrBasis(latestClientMeasurement, clientProfile);
+
   // ── calorie/macro target dialog (edit in-place, no page nav) ──
   const [targetDialogOpen, setTargetDialogOpen] = useState(false);
   const [targetDraft, setTargetDraft] = useState<NutritionTarget | undefined>(undefined);
@@ -1396,8 +1408,9 @@ export default function AdminMealPlanPage() {
         nutrition: nextTarget
           ? {
               ...nextTarget,
-              basisWeight: latestClientMeasurement?.Weight ?? nextTarget.basisWeight,
-              basisDate: latestClientMeasurement?.DateRange ?? nextTarget.basisDate,
+              basisWeight: latestClientMeasurement?.Weight ?? bmrBasis.weight ?? nextTarget.basisWeight,
+              basisDate: latestClientMeasurement?.DateRange
+                ?? (bmrBasis.source === "registration" ? REGISTRATION_BASIS : nextTarget.basisDate),
             }
           : undefined,
       };
@@ -1931,7 +1944,7 @@ export default function AdminMealPlanPage() {
                   </div>
                   {nutritionTarget.basisDate && (
                     <p className="text-[10px] text-gray-400 -mt-1.5">
-                      weekly update {nutritionTarget.basisDate}{nutritionTarget.basisWeight ? ` · ${nutritionTarget.basisWeight} kg` : ""}
+                      {nutritionTarget.basisDate === REGISTRATION_BASIS ? "registration measurements" : `weekly update ${nutritionTarget.basisDate}`}{nutritionTarget.basisWeight ? ` · ${nutritionTarget.basisWeight} kg` : ""}
                     </p>
                   )}
                   {rows.map(r => {
@@ -2329,7 +2342,9 @@ export default function AdminMealPlanPage() {
           </DialogHeader>
           <CalorieMacroTargetCard
             bare
-            bmr={latestClientMeasurement?.BMR ?? null}
+            bmr={bmrBasis.bmr}
+            bmrSource={bmrBasis.source}
+            bmrWeight={bmrBasis.weight}
             latestMeasurement={latestClientMeasurement}
             value={targetDraft}
             onChange={setTargetDraft}

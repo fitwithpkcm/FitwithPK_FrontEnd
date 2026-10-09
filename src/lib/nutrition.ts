@@ -2,6 +2,10 @@
 // One source of truth for the Targets screen editor, the meal-plan reference,
 // and the client's meal-tracking view.
 
+import { ageFromDob } from "./utils";
+import type { IUser } from "../interface/models/User";
+import type { IBodyMeasurement } from "../interface/IBodyMeasurement";
+
 export interface ActivityLevel {
   label: string;
   multiplier: number;
@@ -51,9 +55,13 @@ export interface NutritionTarget {
   proteinPct: number;
   carbsPct: number;
   fatPct: number;
-  basisWeight?: number;    // weight of the weekly measurement it was based on
-  basisDate?: string;      // that measurement's DateRange ("DD-MM-YYYY")
+  basisWeight?: number;    // weight of the measurement it was based on
+  basisDate?: string;      // that weekly measurement's DateRange ("DD-MM-YYYY"), or REGISTRATION_BASIS
 }
+
+// basisDate value for a target built from the registration (onboarding) body
+// measurements because the client had no weekly update yet.
+export const REGISTRATION_BASIS = "registration";
 
 export const CALORIES_PER_GRAM = { protein: 4, carbs: 4, fat: 9 } as const;
 
@@ -66,6 +74,39 @@ export function activityMultiplier(activityLevel: string | undefined): number {
 export function tdeeFromBmr(bmr: number | null | undefined, activityLevel: string | undefined): number | null {
   if (bmr == null || !(bmr > 0)) return null;
   return Math.round(bmr * activityMultiplier(activityLevel));
+}
+
+export interface BmrBasis {
+  bmr: number | null;
+  /** where the BMR came from; null when neither source has enough data */
+  source: "weekly" | "registration" | null;
+  /** weight (kg) the BMR was calculated from */
+  weight?: number;
+}
+
+/**
+ * BMR for the calorie target: the latest weekly update's BMR (computed
+ * server-side), or — when the client has no weekly update — the same
+ * Mifflin-St Jeor formula run on the weight/height/DOB/gender they gave at
+ * registration (onboarding). Mirrors calculateBMR in the API's student_controller.
+ */
+export function resolveBmrBasis(
+  latestMeasurement: IBodyMeasurement | undefined,
+  profile: Partial<IUser> | undefined,
+): BmrBasis {
+  if (latestMeasurement?.BMR != null && latestMeasurement.BMR > 0) {
+    return { bmr: latestMeasurement.BMR, source: "weekly", weight: latestMeasurement.Weight };
+  }
+
+  const onboard = profile?.OnBoardUserAttributes;
+  const weight = Number(onboard?.weight);
+  const height = Number(onboard?.height);
+  const age = ageFromDob(onboard?.dob ?? profile?.DateOfBirth) ?? Number(onboard?.age);
+  if (!(weight > 0) || !(height > 0) || !(age > 0)) return { bmr: null, source: null };
+
+  const base = 10 * weight + 6.25 * height - 5 * age;
+  const bmr = Math.round((onboard?.gender ?? "").toLowerCase() === "female" ? base - 161 : base + 5);
+  return { bmr, source: "registration", weight };
 }
 
 /** Apply a deficit/surplus percentage to a calorie figure. */

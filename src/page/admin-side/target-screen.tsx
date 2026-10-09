@@ -16,7 +16,8 @@ import { AdminPageHeader } from "../../components/layout/page-header";
 import { getDietPlan, getDailyUpdateForAWeek, getWeeklyUpdate } from "../../services/UpdateServices";
 import { IdDietPlan } from "../../interface/IDietPlan";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
-import { NutritionTarget, isMacroSplitValid } from "../../lib/nutrition";
+import { getLoggedUserDetails } from "../../services/ProfileService";
+import { NutritionTarget, REGISTRATION_BASIS, isMacroSplitValid, resolveBmrBasis } from "../../lib/nutrition";
 import CalorieMacroTargetCard from "../../components/nutrition/CalorieMacroTargetCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../../components/ui/dialog";
 import { Document, Page } from 'react-pdf';
@@ -301,6 +302,15 @@ export default function UserTargetsScreen() {
   });
   const latestMeasurement = weeklyMeasurements?.[weeklyMeasurements.length - 1];
 
+  // Registration (onboarding) body measurements — the BMR fallback for a client
+  // who hasn't submitted a weekly update yet.
+  const { data: clientProfile } = useQuery<Partial<IUser> | undefined>({
+    queryKey: ["target-client-profile", selectedClient?.IdUser],
+    queryFn: () => getLoggedUserDetails({ IdUser: selectedClient!.IdUser }).then(res => res.data.data?.[0]),
+    enabled: !!selectedClient?.IdUser,
+  });
+  const bmrBasis = resolveBmrBasis(latestMeasurement, clientProfile);
+
   // Populate targets + plans when client's data loads
   useEffect(() => {
     queryClient.invalidateQueries({ queryKey: ["dietPlan", selectedClient?.IdUser] });
@@ -352,8 +362,9 @@ export default function UserTargetsScreen() {
       ...targets,
       nutrition: {
         ...targets.nutrition,
-        basisWeight: latestMeasurement?.Weight ?? targets.nutrition.basisWeight,
-        basisDate: latestMeasurement?.DateRange ?? targets.nutrition.basisDate,
+        basisWeight: latestMeasurement?.Weight ?? bmrBasis.weight ?? targets.nutrition.basisWeight,
+        basisDate: latestMeasurement?.DateRange
+          ?? (bmrBasis.source === "registration" ? REGISTRATION_BASIS : targets.nutrition.basisDate),
       },
     };
   };
@@ -682,7 +693,9 @@ export default function UserTargetsScreen() {
               />
 
               <CalorieMacroTargetCard
-                bmr={latestMeasurement?.BMR ?? null}
+                bmr={bmrBasis.bmr}
+                bmrSource={bmrBasis.source}
+                bmrWeight={bmrBasis.weight}
                 latestMeasurement={latestMeasurement}
                 value={targets.nutrition}
                 onChange={n => setTargets(p => ({ ...p, nutrition: n }))}
