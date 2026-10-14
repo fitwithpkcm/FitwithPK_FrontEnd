@@ -53,7 +53,7 @@ export default function UserDailyDetailView({ userId, onBack }: UserDetailViewPr
   const [acknowledgingId, setAcknowledgingId] = useState<number | null>(null);
   const { mutate: acknowledgeDay } = useMutation({
     mutationFn: (day: IDailyStats) =>
-      acknowledgeDailyUpdate({ IdStats: day.IdStats!, IdUser: userId, Day: day.Day }),
+      acknowledgeDailyUpdate({ IdStats: Number(day.IdStats), IdUser: userId, Day: day.Day }),
     onMutate: (day) => setAcknowledgingId(day.IdStats!),
     onSuccess: () => {
       setAcknowledgingId(null);
