@@ -13,8 +13,12 @@ import { IDailyStats, IUpdatesForUser } from "../../interface/IDailyUpdates";
 import { addDietPlan, getUserListForACoach, getUserListWithUpdates_ForCoach } from "../../services/AdminServices";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { AdminPageHeader } from "../../components/layout/page-header";
-import { getDietPlan, getDailyUpdateForAWeek } from "../../services/UpdateServices";
+import { getDietPlan, getDailyUpdateForAWeek, getWeeklyUpdate } from "../../services/UpdateServices";
 import { IdDietPlan } from "../../interface/IDietPlan";
+import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
+import { getLoggedUserDetails } from "../../services/ProfileService";
+import { NutritionTarget, REGISTRATION_BASIS, isMacroSplitValid, resolveBmrBasis } from "../../lib/nutrition";
+import CalorieMacroTargetCard from "../../components/nutrition/CalorieMacroTargetCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../../components/ui/dialog";
 import { Document, Page } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
@@ -31,6 +35,7 @@ interface UserTarget {
   steps: number;
   water: number;
   sleep: number;
+  nutrition?: NutritionTarget;
 }
 
 type TabId = "analytics" | "targets";
@@ -288,6 +293,24 @@ export default function UserTargetsScreen() {
     enabled: !!selectedClient,
   });
 
+  // Latest weekly measurement — BMR is computed server-side (getWeeklyStatus)
+  // and is the basis for the calorie target.
+  const { data: weeklyMeasurements } = useQuery<IBodyMeasurement[]>({
+    queryKey: ["target-weekly-measurements", selectedClient?.IdUser],
+    queryFn: () => getWeeklyUpdate({ IdUser: selectedClient!.IdUser }).then(res => res.data.data),
+    enabled: !!selectedClient?.IdUser,
+  });
+  const latestMeasurement = weeklyMeasurements?.[weeklyMeasurements.length - 1];
+
+  // Registration (onboarding) body measurements — the BMR fallback for a client
+  // who hasn't submitted a weekly update yet.
+  const { data: clientProfile } = useQuery<Partial<IUser> | undefined>({
+    queryKey: ["target-client-profile", selectedClient?.IdUser],
+    queryFn: () => getLoggedUserDetails({ IdUser: selectedClient!.IdUser }).then(res => res.data.data?.[0]),
+    enabled: !!selectedClient?.IdUser,
+  });
+  const bmrBasis = resolveBmrBasis(latestMeasurement, clientProfile);
+
   // Populate targets + plans when client's data loads
   useEffect(() => {
     queryClient.invalidateQueries({ queryKey: ["dietPlan", selectedClient?.IdUser] });
@@ -327,20 +350,43 @@ export default function UserTargetsScreen() {
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
+  // Validate the macro split and stamp the calorie target with the weekly
+  // measurement it was based on (used later to flag a stale target).
+  const prepareTargetsForSave = (): UserTarget | null => {
+    if (!targets.nutrition) return targets;
+    if (!isMacroSplitValid(targets.nutrition)) {
+      alert("Protein + carbs + fat must total 100% before saving the calorie target.");
+      return null;
+    }
+    return {
+      ...targets,
+      nutrition: {
+        ...targets.nutrition,
+        basisWeight: latestMeasurement?.Weight ?? bmrBasis.weight ?? targets.nutrition.basisWeight,
+        basisDate: latestMeasurement?.DateRange
+          ?? (bmrBasis.source === "registration" ? REGISTRATION_BASIS : targets.nutrition.basisDate),
+      },
+    };
+  };
+
   const handleSaveTargets = () => {
     if (!selectedClient) return;
+    const toSave = prepareTargetsForSave();
+    if (!toSave) return;
     const fd = new FormData();
     fd.append("IdUser", selectedClient.IdUser!.toString());
-    fd.append("Target", JSON.stringify(targets));
+    fd.append("Target", JSON.stringify(toSave));
     if (coachFeedback) fd.append("Feedback", coachFeedback);
     updateTargets(fd);
   };
 
   const handleSavePlans = () => {
     if (!selectedClient) return;
+    const toSave = prepareTargetsForSave();
+    if (!toSave) return;
     const fd = new FormData();
     fd.append("IdUser", selectedClient.IdUser!.toString());
-    fd.append("Target", JSON.stringify(targets));
+    fd.append("Target", JSON.stringify(toSave));
     if (dietPlans.length > 0) {
       fd.append("DietName", dietPlanName || `Diet Plan ${format(new Date(), "yyyy-MM-dd")}`);
       const lastDiet = dietPlans[dietPlans.length - 1];
@@ -644,6 +690,15 @@ export default function UserTargetsScreen() {
                 bgColor="bg-purple-100"
                 onChange={v => setTargets(p => ({ ...p, sleep: v }))}
                 format={v => v.toFixed(1)}
+              />
+
+              <CalorieMacroTargetCard
+                bmr={bmrBasis.bmr}
+                bmrSource={bmrBasis.source}
+                bmrWeight={bmrBasis.weight}
+                latestMeasurement={latestMeasurement}
+                value={targets.nutrition}
+                onChange={n => setTargets(p => ({ ...p, nutrition: n }))}
               />
 
               {/* Coach notes in targets */}

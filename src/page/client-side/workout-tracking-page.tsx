@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   ChevronLeft, ChevronRight, Check, Dumbbell, Video,
@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import moment from "moment";
 import toast from "react-hot-toast";
+import { useSearch } from "wouter";
 
 import { Drawer, DrawerContent } from "../../components/ui/drawer";
 import { Button } from "../../components/ui/button";
@@ -28,70 +29,15 @@ import {
   getExerciseLibrary, swapMyExercise, addMyExercise,
 } from "../../services/WorkoutService";
 import WorkoutProgressCharts from "../../components/workout/WorkoutProgressCharts";
+import MuscleTargetDiagram from "../../components/workout/MuscleTargetDiagram";
+import ExerciseMuscleDiagram from "../../components/workout/ExerciseMuscleDiagram";
+import VideoSheet from "../../components/workout/VideoSheet";
+import GuidedWorkoutSession from "../../components/workout/GuidedWorkoutSession";
+import { getYoutubeThumbnail } from "../../lib/workout/video";
 import {
   IWorkout, IExercise, IExerciseLog, ISetLog, IExerciseLibraryItem,
   mergeWorkoutWithLogs, WEIGHT_UNITS,
 } from "../../interface/IWorkout";
-
-// ── Video helpers ─────────────────────────────────────────────────
-
-function getEmbedUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    // youtu.be/ID
-    if (u.hostname === "youtu.be") {
-      return `https://www.youtube.com/embed${u.pathname}?autoplay=1&mute=1&rel=0`;
-    }
-    // youtube.com/shorts/ID
-    if (u.pathname.startsWith("/shorts/")) {
-      const id = u.pathname.replace("/shorts/", "");
-      return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&rel=0`;
-    }
-    // youtube.com/watch?v=ID
-    const v = u.searchParams.get("v");
-    if (v) return `https://www.youtube.com/embed/${v}?autoplay=1&mute=1&rel=0`;
-    // already an embed or other direct video URL — use as-is
-    return url;
-  } catch {
-    return url;
-  }
-}
-
-function getYoutubeThumbnail(url: string): string | null {
-  try {
-    const u = new URL(url);
-    let id: string | null = null;
-    if (u.hostname === "youtu.be") id = u.pathname.slice(1);
-    else if (u.pathname.startsWith("/shorts/")) id = u.pathname.replace("/shorts/", "");
-    else id = u.searchParams.get("v");
-    return id ? `https://img.youtube.com/vi/${id}/mqdefault.jpg` : null;
-  } catch { return null; }
-}
-
-function VideoSheet({ url, title, onClose }: { url: string; title: string; onClose: () => void }) {
-  const embedUrl = getEmbedUrl(url);
-  return (
-    <div className="fixed inset-0 z-50 bg-black flex flex-col">
-      {/* header */}
-      <div className="flex-shrink-0 flex items-center justify-between px-4 pt-10 pb-3 bg-black">
-        <p className="text-sm font-semibold text-white truncate flex-1 pr-3">{title}</p>
-        <button onClick={onClose} className="p-2 text-gray-400 hover:text-white flex-shrink-0">
-          <X className="h-5 w-5" />
-        </button>
-      </div>
-      {/* iframe fills remaining height */}
-      <div className="flex-1 w-full">
-        <iframe
-          src={embedUrl}
-          title={title}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowFullScreen
-          className="w-full h-full border-0"
-        />
-      </div>
-    </div>
-  );
-}
 
 // ── helpers ───────────────────────────────────────────────────────
 
@@ -481,6 +427,11 @@ function ExerciseRow({ exercise, setLogs, workout, selectedDate, onLogSet, onDel
       {/* inline set rows */}
       {expanded && (
         <div className="px-4 pb-3 space-y-1.5">
+          {exercise.MuscleGroup && (
+            <div className="pb-1">
+              <ExerciseMuscleDiagram primary={exercise.MuscleGroup} secondaryCsv={exercise.SecondaryMuscles} />
+            </div>
+          )}
           {Array.from({ length: totalSets }, (_, i) => {
             const setNum = i + 1;
             const setLog = loggedSets.find(l => l.SetNumber === setNum) ?? null;
@@ -750,6 +701,12 @@ function ExerciseDetailView({ exercise, setLogs, historySetLogs, workout, select
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 pb-28 bg-gray-50 dark:bg-gray-950">
         {tab === "sets" && (
           <>
+            {exercise.MuscleGroup && (
+              <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 px-4 py-3">
+                <ExerciseMuscleDiagram primary={exercise.MuscleGroup} secondaryCsv={exercise.SecondaryMuscles} />
+              </Card>
+            )}
+
             {/* today's set rows */}
             <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
               <div className="px-4 py-2.5 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
@@ -1109,7 +1066,7 @@ function AddExerciseDrawer({ open, workout, library, saving, onClose, onConfirm 
 
 // ── Workout Card ──────────────────────────────────────────────────
 
-function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet, onAddExtraSet, onAdjustSetWeight, onMove, onSwap, onAddExercise }: {
+function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet, onAddExtraSet, onAdjustSetWeight, onMove, onSwap, onAddExercise, onStartWorkout }: {
   workout: IWorkout;
   setLogs: ISetLog[];
   onExerciseClick: (ex: IExercise) => void;
@@ -1120,6 +1077,7 @@ function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet,
   onMove: (workout: IWorkout) => void;
   onSwap?: (workout: IWorkout, ex: IExercise) => void;
   onAddExercise?: (workout: IWorkout) => void;
+  onStartWorkout?: (workout: IWorkout) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -1185,6 +1143,19 @@ function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet,
         <div className="mt-2">
           <Progress value={completePct} className="h-1.5" />
         </div>
+        {onStartWorkout && (
+          completePct === 100 ? (
+            <div className="mt-2.5 w-full h-9 rounded-xl bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 text-xs font-bold flex items-center justify-center gap-1.5">
+              <Check className="h-3.5 w-3.5" strokeWidth={3} /> Workout Completed
+            </div>
+          ) : (
+            <button
+              onClick={e => { e.stopPropagation(); onStartWorkout(workout); }}
+              className="mt-2.5 w-full h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              <Play className="h-3.5 w-3.5" fill="currentColor" /> {loggedSets > 0 ? "Resume Workout" : "Start Workout"}
+            </button>
+          )
+        )}
       </div>
 
       {expanded && (
@@ -1287,6 +1258,7 @@ export default function WorkoutTrackingPage() {
   const [movingWorkout, setMovingWorkout] = useState<IWorkout|null>(null);
   const [swappingEx, setSwappingEx] = useState<{workout: IWorkout; exercise: IExercise}|null>(null);
   const [addingExerciseTo, setAddingExerciseTo] = useState<IWorkout|null>(null);
+  const [guidedWorkout, setGuidedWorkout] = useState<IWorkout|null>(null);
 
   // ── Queries ──────────────────────────────────────────────────────
 
@@ -1305,6 +1277,30 @@ export default function WorkoutTrackingPage() {
     staleTime: 30_000,
   });
   const workouts: IWorkout[] = Array.isArray(workoutsRes?.data?.data) ? workoutsRes.data.data : [];
+
+  // Deep link from the home page's "Resume Workout" card (?resume=<IdWorkout>)
+  // — selectedDate defaults to today, so `workouts` already covers the right
+  // day. Consumed once via the ref so it doesn't re-fire on every re-render
+  // (workouts is a fresh array each time the query data is read).
+  const resumeSearch = useSearch();
+  const resumeConsumedRef = useRef(false);
+  useEffect(() => {
+    if (resumeConsumedRef.current || workouts.length === 0) return;
+    const resumeId = new URLSearchParams(resumeSearch).get("resume");
+    if (!resumeId) return;
+    const match = workouts.find(w => w.IdWorkout === Number(resumeId));
+    if (match) {
+      setGuidedWorkout(match);
+      resumeConsumedRef.current = true;
+    }
+  }, [resumeSearch, workouts]);
+
+  const todayMuscleGroups = useMemo(
+    () => Array.from(new Set(
+      workouts.flatMap(w => w.Exercises).map(e => e.MuscleGroup).filter((mg): mg is string => !!mg)
+    )),
+    [workouts]
+  );
 
   const { data: setLogsRes, refetch: refetchSetLogs } = useQuery({
     queryKey: ["my-set-logs", selectedDate],
@@ -1479,6 +1475,22 @@ export default function WorkoutTrackingPage() {
     } as ISetLog);
   };
 
+  // Guided workout session — a direct commit per row (no sheet), same underlying mutation.
+  const handleGuidedCommitSet = (ex: IExercise, setNumber: number, reps: number, weight: number|undefined, unit: string, existing: ISetLog|null) => {
+    if (!user || !guidedWorkout) return;
+    logSetMut.mutate({
+      ...(existing ?? {}),
+      IdExercise:    ex.IdExercise!,
+      IdWorkout:     guidedWorkout.IdWorkout!,
+      IdUser:        user.info.IsUser,
+      LogDate:       selectedDate,
+      SetNumber:     setNumber,
+      RepsCompleted: reps,
+      WeightUsed:    weight,
+      WeightUnit:    unit,
+    } as ISetLog);
+  };
+
   // stats summary
   const totalSets = allSetLogs.length;
   const totalReps = allSetLogs.reduce((s,l) => s + l.RepsCompleted, 0);
@@ -1487,6 +1499,22 @@ export default function WorkoutTrackingPage() {
     count + wk.Exercises.filter(ex => allSetLogs.filter(l => l.IdExercise === ex.IdExercise).length >= ex.Sets).length
   , 0);
   const totalExCount = workouts.reduce((s,w) => s + w.Exercises.length, 0);
+
+  // ── Guided workout session ───────────────────────────────────────
+  if (guidedWorkout) {
+    const liveWorkout = workouts.find(w => w.IdWorkout === guidedWorkout.IdWorkout) ?? guidedWorkout;
+    return (
+      <GuidedWorkoutSession
+        workout={liveWorkout}
+        allSetLogs={allSetLogs.filter(l => liveWorkout.Exercises.some(ex => ex.IdExercise === l.IdExercise))}
+        selectedDate={selectedDate}
+        saving={logSetMut.isPending || deleteSetMut.isPending}
+        onClose={() => setGuidedWorkout(null)}
+        onCommitSet={handleGuidedCommitSet}
+        onDeleteSet={handleDeleteSet}
+      />
+    );
+  }
 
   // ── Exercise detail screen ──────────────────────────────────────
   if (detailEx && detailWk) {
@@ -1571,6 +1599,8 @@ export default function WorkoutTrackingPage() {
 
         {tab === "today" && (
           <>
+            <MuscleTargetDiagram muscleGroups={todayMuscleGroups} />
+
             {/* Stats row */}
             {allSetLogs.length > 0 && (
               <div className="grid grid-cols-4 gap-2">
@@ -1625,6 +1655,7 @@ export default function WorkoutTrackingPage() {
                 onMove={() => setMovingWorkout(w)}
                 onSwap={handleSwapExercise}
                 onAddExercise={() => setAddingExerciseTo(w)}
+                onStartWorkout={() => setGuidedWorkout(w)}
               />
             ))}
           </>

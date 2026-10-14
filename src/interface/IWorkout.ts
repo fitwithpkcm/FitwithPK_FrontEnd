@@ -19,6 +19,9 @@ export const MUSCLE_GROUPS = [
 ] as const;
 export type MuscleGroup = typeof MUSCLE_GROUPS[number];
 
+export const PROGRESSION_POLICIES = ['off', 'linear', 'greyskull', 'double'] as const;
+export type ProgressionPolicy = typeof PROGRESSION_POLICIES[number];
+
 export interface ISetLog {
   IdSetLog?:     number;
   IdExercise:    number;
@@ -31,6 +34,7 @@ export interface ISetLog {
   WeightUnit?:   string;
   Notes?:        string;
   LoggedAt?:     string;
+  WorkoutName?:  string;   // read-only, returned by getSetLogsForExercise so history can be scoped to the same workout/template
 }
 
 export interface IExerciseLibraryItem {
@@ -38,6 +42,8 @@ export interface IExerciseLibraryItem {
   ExerciseName:   string;
   Category?:      string;
   MuscleGroup?:   string;
+  SecondaryMuscles?: string;
+  Equipment?:     string;
   DefaultSets:    number;
   DefaultReps:    number;
   DefaultWeight?: number;
@@ -52,6 +58,7 @@ export interface IExercise {
   IdWorkout?: number;
   ExerciseName: string;
   MuscleGroup?: string;
+  SecondaryMuscles?: string;
   VideoUrl?: string;
   Sets: number;
   TargetReps: number;
@@ -60,6 +67,7 @@ export interface IExercise {
   RestSeconds?: number;
   Notes?: string;
   SortOrder: number;
+  ProgressionPolicy?: ProgressionPolicy;
 }
 
 export interface IWorkout {
@@ -72,6 +80,7 @@ export interface IWorkout {
   Status?: WorkoutStatus;
   CreatedAt?: string;
   UpdatedAt?: string;
+  DeletedAt?: string;
   Exercises: IExercise[];
 }
 
@@ -97,6 +106,7 @@ export interface ITemplateExercise {
   IdTemplate?:         number;
   ExerciseName:        string;
   MuscleGroup?:        string;
+  SecondaryMuscles?:   string;
   VideoUrl?:           string;
   Sets:                number;
   TargetReps:          number;
@@ -105,6 +115,7 @@ export interface ITemplateExercise {
   RestSeconds?:        number;
   Notes?:              string;
   SortOrder:           number;
+  ProgressionPolicy?:  ProgressionPolicy;
 }
 
 export interface IWorkoutTemplate {
@@ -197,6 +208,15 @@ export interface IMuscleTarget {
   IdUser: number;
   MuscleGroup: string;
   WeeklySetTarget: number;
+}
+
+export interface IMuscleSetHistoryRow {
+  MuscleGroup: string;
+  ExerciseName: string;
+  LogDate: string;       // DD-MM-YYYY
+  WeightUsed?: number;
+  RepsCompleted: number;
+  WeightUnit?: string;
 }
 
 export function createBlankWorkout(userId: number, date: string): IWorkout {

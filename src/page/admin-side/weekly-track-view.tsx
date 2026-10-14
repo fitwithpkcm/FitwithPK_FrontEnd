@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { format, parse } from "date-fns";
-import { ArrowLeft, ChevronDown, ChevronUp, Plus, X, Calculator, Activity, FileText, Upload, Eye, Download, Utensils, Dumbbell } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Plus, X, Calculator, Activity, FileText, Upload, Eye, Download, Utensils, Dumbbell, Copy, Check, CheckCheck, Loader2 } from "lucide-react";
 import {
   LineChart,
   Line,
@@ -18,12 +18,16 @@ import { setBaseUrl } from "../../services/HttpService"
 import { IDailyStats } from "../../interface/IDailyUpdates";
 import { IWeeklyStatsExtended, IWeeklyUpdatesForUser } from "../../interface/IWeeklyUpdates";
 import { getUserListWithWeeklyUpdates_ForCoach } from "../../services/AdminServices";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { AdminPageHeader } from "../../components/layout/page-header";
 import GraphDataChart from "./AdminProgressWeeklyChart";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
-import { getProgressGallery, getWeeklyUpdate } from "../../services/UpdateServices";
+import { getProgressGallery, getWeeklyUpdate, acknowledgeWeeklyUpdate } from "../../services/UpdateServices";
+import { getLoggedUserDetails } from "../../services/ProfileService";
+import { IUser } from "../../interface/models/User";
+import { parseDob, ageFromDob } from "../../lib/utils";
+import toast from "react-hot-toast";
 
 // Interface for progress photos
 export interface ProgressPhoto {
@@ -36,6 +40,46 @@ export interface ProgressPhoto {
 interface WeeklyTrackingViewProps {
   userId: number;
   onBack: () => void;
+}
+
+// Fields copied by "Copy measurements" — only the numbers the client actually
+// submits each week, in the same order the measurement history table shows them.
+const COPY_FIELDS: { key: keyof IBodyMeasurement; label: string; unit: string }[] = [
+  { key: "Weight", label: "Weight", unit: "kg" },
+  { key: "BodyFat", label: "Body Fat", unit: "%" },
+  { key: "Waist", label: "Waist", unit: "cm" },
+  { key: "BodyHip", label: "Hips", unit: "cm" },
+  { key: "Neck", label: "Neck", unit: "cm" },
+  { key: "Chest", label: "Chest", unit: "cm" },
+  { key: "UpperArm", label: "Upper Arm", unit: "cm" },
+  { key: "Quadriceps", label: "Quadriceps", unit: "cm" },
+];
+
+// Writes text to the clipboard, falling back to a hidden textarea + execCommand
+// for browsers/contexts where navigator.clipboard isn't available.
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through to legacy path */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingViewProps) {
@@ -51,6 +95,7 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
   const [selectedActivityLevel, setSelectedActivityLevel] = useState("sedentary");
   const [showPDFViewer, setShowPDFViewer] = useState(false);
   const [selectedPDF, setSelectedPDF] = useState<{ name: string, url: string } | null>(null);
+  const [copiedMeasurements, setCopiedMeasurements] = useState(false);
   const [dietPlans, setDietPlans] = useState([
     { id: 1, name: "Weight Loss Diet Plan", uploadDate: "2024-01-10", url: "" },
     { id: 2, name: "Maintenance Diet Plan", uploadDate: "2024-01-20", url: "" }
@@ -77,10 +122,36 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
 
   // Fetch user's body measurements
   //currently fetch all the data
-  const { data: weekly_updates_measurement_history } = useQuery<IBodyMeasurement[]>({
+  const { data: weekly_updates_measurement_history, refetch: refetchWeeklyHistory } = useQuery<IBodyMeasurement[]>({
     queryKey: [`weekly-updates_${userId}`],
     queryFn: () => getWeeklyUpdate({ IdUser: userId }).then(res => res.data.data)
   });
+
+  // Coach taps "Acknowledge" on the client's latest weekly entry — marks it
+  // seen and pushes a notification to the client that their coach reviewed it.
+  const [acknowledgingWeek, setAcknowledgingWeek] = useState(false);
+  const { mutate: acknowledgeWeek } = useMutation({
+    mutationFn: (week: IBodyMeasurement) =>
+      acknowledgeWeeklyUpdate({ IdWeeklyStats: Number(week.IdWeeklyStats), IdUser: userId, DateRange: week.DateRange }),
+    onMutate: () => setAcknowledgingWeek(true),
+    onSuccess: () => {
+      setAcknowledgingWeek(false);
+      toast.success("Marked as seen");
+      refetchWeeklyHistory();
+    },
+    onError: () => {
+      setAcknowledgingWeek(false);
+      toast.error("Failed to acknowledge update. Please try again.");
+    },
+  });
+
+  // "SeenAt" comes back as a MySQL "YYYY-MM-DD HH:mm:ss" string — Safari won't
+  // parse the space-separated form, so normalize to ISO before formatting.
+  const formatSeenAt = (seenAt?: string) => {
+    if (!seenAt) return "Seen";
+    const d = new Date(seenAt.replace(" ", "T"));
+    return isNaN(d.getTime()) ? "Seen" : `Seen ${format(d, "d MMM, h:mm a")}`;
+  };
 
   const { data: galleryProgressDetails } = useQuery<IBodyMeasurement[]>({
     queryKey: [`gallery-updates_${userId}`],
@@ -88,6 +159,13 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
 
       return res.data.data
     }),
+  });
+
+  // Client profile — DOB / age / height, used by "Copy measurements".
+  const { data: clientProfile } = useQuery<Partial<IUser> | undefined>({
+    queryKey: [`client-profile_${userId}`],
+    queryFn: () => getLoggedUserDetails({ IdUser: userId }).then(res => res.data.data?.[0]),
+    enabled: !!userId,
   });
 
 
@@ -119,6 +197,44 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
   // server-side (getWeeklyStatus) from the client's actual onboarding profile and
   // that entry's own weight, so this view never falls back to placeholder data.
   const latestMeasurement = weekly_updates_measurement_history?.[weekly_updates_measurement_history.length - 1];
+
+  // Copy the client's most recent weekly measurements as plain text so the coach
+  // can paste them into a check-in message, plan doc, or notes. Leads with the
+  // client's DOB / age / height so the numbers have context on their own.
+  const handleCopyMeasurements = async () => {
+    if (!latestMeasurement) return;
+    const dateLabel = latestMeasurement.DateRange
+      ? format(parse(latestMeasurement.DateRange, "dd-MM-yyyy", new Date()), "d MMM yyyy")
+      : "";
+
+    const onboard = clientProfile?.OnBoardUserAttributes;
+    const dob = parseDob(onboard?.dob ?? clientProfile?.DateOfBirth);
+    const age = ageFromDob(dob) ?? onboard?.age ?? null;
+    const height = latestMeasurement.Height ?? onboard?.height ?? null;
+
+    const bio = [
+      `DOB: ${dob ? format(dob, "d MMM yyyy") : "Not set"}`,
+      `Age: ${age != null ? `${age} yrs` : "Not set"}`,
+      `Height: ${height != null ? `${height} cm` : "Not set"}`,
+    ];
+
+    const rows = COPY_FIELDS
+      .filter(f => latestMeasurement[f.key] != null)
+      .map(f => `${f.label}: ${latestMeasurement[f.key]} ${f.unit}`);
+    if (!rows.length) return;
+
+    const text = [
+      `${user ? `${user.FirstName} ${user.LastName} — ` : ""}Weekly measurements${dateLabel ? ` (${dateLabel})` : ""}`,
+      ...bio,
+      "",
+      ...rows,
+    ].join("\n");
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedMeasurements(true);
+      setTimeout(() => setCopiedMeasurements(false), 2000);
+    }
+  };
 
   // Activity level multipliers — same keys collected on the client's intake form.
   const activityLevels = {
@@ -215,6 +331,44 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
 
 
       {/* Current Stats Display */}
+      <div className="flex items-center justify-between mb-2 px-2">
+        <div className="text-sm font-medium text-gray-600">
+          Latest measurements
+          {latestMeasurement?.DateRange ? ` · ${formatDisplayDate(latestMeasurement.DateRange)}` : ""}
+        </div>
+        <div className="flex items-center gap-2">
+          {latestMeasurement && (
+            latestMeasurement.SeenByCoach ? (
+              <span
+                className="flex items-center gap-1 text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-md whitespace-nowrap"
+                title={formatSeenAt(latestMeasurement.SeenAt)}
+              >
+                <CheckCheck className="w-3.5 h-3.5" /> Seen
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => acknowledgeWeek(latestMeasurement)}
+                disabled={acknowledgingWeek}
+                className="flex items-center gap-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-md px-2.5 py-1.5 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Acknowledge — notifies the client you've seen it"
+              >
+                {acknowledgingWeek ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
+                Acknowledge
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={handleCopyMeasurements}
+            disabled={!latestMeasurement}
+            className="flex items-center gap-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-md px-2.5 py-1.5 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {copiedMeasurements ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedMeasurements ? "Copied" : "Copy measurements"}
+          </button>
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 mb-4 px-2">
         <div className="bg-white p-4 rounded-lg border">
           <div className="text-sm text-gray-500 mb-1">Weight</div>

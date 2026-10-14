@@ -14,7 +14,16 @@ export const updateWorkout = (params: IWorkout) =>
   httpCall({ method: "post", url: API_URL.UPDATE_WORKOUT, data: params });
 
 export const deleteWorkout = (params: { IdWorkout: number }) =>
-  httpCall({ method: "post", url: API_URL.DELETE_WORKOUT, data: params });
+  httpCall({ method: "post", url: API_URL.DELETE_WORKOUT, data: params }).then((response) => {
+    if (!response.data?.success) throw new Error(response.data?.message || "Failed to delete workout");
+    return response;
+  });
+
+export const restoreWorkout = (params: { IdWorkout: number }) =>
+  httpCall({ method: "post", url: API_URL.RESTORE_WORKOUT, data: params });
+
+export const getDeletedWorkouts = (params: { IdUser: number }) =>
+  httpCall({ method: "post", url: API_URL.GET_DELETED_WORKOUTS, data: params });
 
 export const rescheduleWorkout = (params: { IdWorkout: number; NewDate: string }) =>
   httpCall({ method: "post", url: API_URL.RESCHEDULE_WORKOUT, data: params }).then((response) => {
@@ -36,8 +45,11 @@ export const getClientSetLogs = (params: { IdUser: number; LogDate: string }) =>
 export const getVolumeHistory = (params: { IdUser?: number; weeks?: number }) =>
   httpCall({ method: "post", url: API_URL.GET_VOLUME_HISTORY, data: params });
 
-export const getMuscleGroupVolume = (params: { IdUser?: number; weeks?: number }) =>
+export const getMuscleGroupVolume = (params: { IdUser?: number; days?: number | null }) =>
   httpCall({ method: "post", url: API_URL.GET_MUSCLE_GROUP_VOLUME, data: params });
+
+export const getMuscleGroupSetHistory = (params: { IdUser?: number; days?: number | null }) =>
+  httpCall({ method: "post", url: API_URL.GET_MUSCLE_GROUP_SET_HISTORY, data: params });
 
 export const getMuscleTargets = (params: { IdUser: number }) =>
   httpCall({ method: "post", url: API_URL.GET_MUSCLE_TARGETS, data: params });
@@ -99,7 +111,7 @@ export const deleteSetLog = (params: { IdSetLog: number }) =>
 export const getSetLogsForDate = (params: { LogDate: string }) =>
   httpCall({ method: "post", url: API_URL.GET_SET_LOGS_FOR_DATE, data: params });
 
-export const getSetLogsForExercise = (params: { IdExercise: number }) =>
+export const getSetLogsForExercise = (params: { ExerciseName: string }) =>
   httpCall({ method: "post", url: API_URL.GET_SET_LOGS_FOR_EXERCISE, data: params });
 
 // ── Workout Templates ─────────────────────────────────────────────
