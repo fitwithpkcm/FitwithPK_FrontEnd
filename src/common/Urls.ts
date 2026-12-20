@@ -32,6 +32,7 @@ export const RENDER_URL = {
     ADMIN_TARGETS: '/admin-targets',
     ADMIN_COACH_MANAGE: '/admin-coach-manage',
     ADMIN_COACH_PRICING: '/admin-price-manage',
+    ADMIN_CLIENT_HEALTH: '/admin-client-health',
     ADMIN_CLIENT_PROFILE: '/admin-client-profile',
     ADMIN_PAYMENT_HISTORY: '/admin-payment-history',
     ADMIN_NUTRISWAP: '/admin-nutriswap',

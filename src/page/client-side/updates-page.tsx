@@ -1,3 +1,5 @@
+import DailyInsights from "../../components/checkins/DailyInsights";
+import { useSearch } from "wouter";
 import { weeklyDraft, weeklyFields, previousWeek, type WeeklyDraft } from "../../lib/weeklyDraft";
 import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
@@ -47,11 +49,16 @@ import { CHECKIN_SUMMARY_KEY_PREFIX } from "../../hooks/use-checkin-summary";
 
 
 
+const optionalMetric = (maximum: number) => z.preprocess(
+  value => value === "" || value == null ? undefined : value,
+  z.coerce.number().min(0).max(maximum).optional()
+);
+
 const dailyUpdateSchema = z.object({
-  Steps: z.coerce.number().min(0).max(100000).optional(),
-  Water: z.coerce.number().min(0).max(10).optional(),
+  Steps: optionalMetric(100000),
+  Water: optionalMetric(10),
   Weight: z.coerce.number().min(20).max(300).optional(),
-  Sleep: z.coerce.number().min(0).max(24).optional(),
+  Sleep: optionalMetric(24),
   Diet_Follow: z.coerce.number().min(0).max(5).optional(),
   WorkOut: z.coerce.number().min(0).max(5).optional(),
   Notes: z.string().optional()
@@ -92,7 +99,8 @@ export default function UpdatesPage() {
   const [showMeasurementForm, setShowMeasurementForm] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
-  const [lastSaved, setLastSaved] = useState<DailyUpdateFormValues | null>(null);
+  const search = useSearch();
+  const report = new URLSearchParams(search).get("report");
   const [measurementForm, setMeasurementForm] = useState<WeeklyDraft>(() => weeklyDraft());
   const [weeklyBackup, setWeeklyBackup] = useState<WeeklyDraft>();
   const { user } = useAuth();
@@ -400,10 +408,10 @@ export default function UpdatesPage() {
 
 
       const transformedData = {
-        Steps: data.Steps || null,
-        Water: data.Water || null,
+        Steps: data.Steps ?? null,
+        Water: data.Water ?? null,
         Weight: data.Weight || null,
-        Sleep: data.Sleep || null,
+        Sleep: data.Sleep ?? null,
         SleepDetails: data.Sleep ? sleepDetails : undefined,
         Diet_Follow: data.Diet_Follow,
         WorkOut: data.WorkOut,
@@ -419,7 +427,7 @@ export default function UpdatesPage() {
       }
       return res;
     },
-    onSuccess: (_, submitted) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["daily-updates"] });
       // Dashboard's "Your check-ins" — refresh today's/missing-day status.
       queryClient.invalidateQueries({ queryKey: CHECKIN_SUMMARY_KEY_PREFIX });
@@ -429,7 +437,9 @@ export default function UpdatesPage() {
       for (const key of ["currentday-updates", "singleday-updates", "daily-updates-forweek"]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
-      setLastSaved(submitted);
+      historyPosition.current = 0;
+      content.current?.scrollTo(0, 0);
+      toast({ title: "Daily update saved" });
       form.reset();
       setShowForm(false);
       setShowNotes(false);
@@ -553,10 +563,16 @@ export default function UpdatesPage() {
 
   // Deep-link support for the dashboard's "Your check-ins" summary — e.g.
   // /student-updates?date=08-09-2026&tab=daily opens straight into that day's
-  // daily form instead of today's list view. Runs once on mount only; the
-  // in-page Calendar/tab controls take over from there.
+  // daily form instead of today's list view. Re-evaluate on search changes so
+  // notification links also work when Updates is already open.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(search);
+    if (params.has("report")) {
+      setActiveView("daily");
+      historyPosition.current = 0;
+      content.current?.scrollTo(0, 0);
+      return;
+    }
     const dateParam = params.get("date");
     const tabParam = params.get("tab");
 
@@ -573,7 +589,7 @@ export default function UpdatesPage() {
         setShowForm(true);
       }
     }
-  }, []);
+  }, [search]);
 
   const addUpdateShowView = () => {
     if (activeView === "daily") {
@@ -669,12 +685,16 @@ export default function UpdatesPage() {
         if (activeView === "daily" && !showForm) historyPosition.current = event.currentTarget.scrollTop;
       }} className="flex-1 overflow-y-auto px-4 py-6 pb-28 sm:px-6 bg-gray-50 dark:bg-gray-950 relative">
         {activeView === "daily" && historyReady && (
+          <>
           <section className="checkin-week" aria-label="Weekly check-ins">
             <div className="checkin-totals">
               <span><Flame size={15} aria-hidden="true" />{week.streak}-day streak</span>
               <span>{week.count}/7 completed</span>
             </div>
           </section>
+          <DailyInsights key={report || "daily"} rows={dailyUpdates} goals={goals} date={selectedDate}
+            report={report} edit={() => setShowForm(true)} />
+          </>
         )}
         {activeView === "weekly" ? (
           <WeeklyProgress rows={measurements ?? []} logs={dailyUpdates} goals={goals} selected={selectedDate}
@@ -685,59 +705,6 @@ export default function UpdatesPage() {
         ) : (
           <div>
             <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">Update History</h2>
-
-            {/* Success banner after submit */}
-            {lastSaved && (
-              <div className="mb-4 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span className="text-sm font-semibold text-green-700 dark:text-green-400">Update saved!</span>
-                  </div>
-                  <button onClick={() => setLastSaved(null)} className="text-green-400 hover:text-green-600 dark:hover:text-green-300 text-xs">Dismiss</button>
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-1">
-                  {lastSaved.Steps != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Footprints className="h-3.5 w-3.5 text-blue-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">{Number(lastSaved.Steps).toLocaleString()} steps</span>
-                    </div>
-                  )}
-                  {lastSaved.Water != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Droplet className="h-3.5 w-3.5 text-sky-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">{lastSaved.Water} L</span>
-                    </div>
-                  )}
-                  {lastSaved.Sleep != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Moon className="h-3.5 w-3.5 text-purple-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">{lastSaved.Sleep} hrs</span>
-                    </div>
-                  )}
-                  {lastSaved.Weight != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Scale className="h-3.5 w-3.5 text-rose-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">{lastSaved.Weight} kg</span>
-                    </div>
-                  )}
-                  {lastSaved.Diet_Follow != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Salad className="h-3.5 w-3.5 text-green-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">Diet {lastSaved.Diet_Follow}/5</span>
-                    </div>
-                  )}
-                  {lastSaved.WorkOut != null && (
-                    <div className="flex items-center gap-1.5">
-                      <Dumbbell className="h-3.5 w-3.5 text-purple-500 flex-shrink-0" />
-                      <span className="text-xs text-gray-700 dark:text-gray-300">Workout {lastSaved.WorkOut}/5</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
 
             {renderDailyUpdatesList()}
 

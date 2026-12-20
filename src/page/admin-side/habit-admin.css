@@ -1,0 +1,56 @@
+.ha-page .cp-title h1{min-width:0;overflow-wrap:anywhere}
+.ha-tools,.ha-search,.ha-schedule>div,.ha-days{display:flex;align-items:center;gap:8px}
+.ha-tools{justify-content:space-between;margin-bottom:16px}
+.ha-tools h2{font-size:21px;font-weight:750;letter-spacing:-.03em}
+.ha-tools h2 span{font-size:13px;background:#d9ede6;padding:4px 9px;border-radius:10px}
+.ha-search{padding:0 12px;border:1px solid #d5e4e0;background:white;min-width:0;flex:1;border-radius:13px;color:#516c6a}
+.ha-search input{font-size:16px;width:100%;height:44px;min-width:0;outline:none}
+.ha-search:focus-within{border-color:#0a806b}
+.ha-page .ha-primary,.ha-footer button:last-child{color:white;background:#096b5e;border-radius:12px;min-height:44px;gap:5px;font-weight:650}
+.ha-primary:hover,.ha-footer button:last-child:hover{background:#124542}
+.ha-cards,.ha-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ha-card,.ha-stats>div,.ha-page main section.bg-white{padding:17px;border-radius:17px;border-color:#dbe8e4}
+.ha-card button{color:#587471;background:#f2f7f6;padding:10px;border-radius:11px}
+.ha-card button:hover{background:#dbf4eb;color:#086554}
+.ha-card button:last-child:hover{color:#a63a35;background:#fff0ee}
+.ha-card p:first-child{font-size:15px}
+.ha-card p+p{font-size:12px;margin-top:3px}
+.ha-days{border-top:1px solid #ecf1f0;margin-top:14px;padding-top:12px;gap:5px}
+.ha-days span{flex:1;height:30px;font-size:11px;border-radius:8px}
+.ha-days [data-active=true]{background:#e2f5ee;color:#066654}
+.ha-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ha-stats>div:first-child{background:#123c3c}
+.ha-stats>div:first-child :is(span,p,svg){color:#c1fa63}
+.ha-stats p{font-size:25px;margin-top:9px}
+.ha-stats span{font-size:11px}
+.ha-dialog[role=dialog]{display:flex;flex-direction:column;padding:0 18px;width:min(96vw,520px);max-width:520px;max-height:90dvh;border:0;border-radius:21px;background:#f6faf9;color:#12383a}
+.ha-dialog>div:first-child,.ha-dialog .ha-footer{position:sticky;z-index:2;background:#f6faf9;padding:16px 0}
+.ha-dialog>div:first-child{top:0;padding-right:24px;text-align:left;border-bottom:1px solid #dae7e4}
+.ha-dialog>button.absolute{position:fixed;z-index:3;top:17px;right:17px}
+.ha-dialog .ha-footer{bottom:0;flex-direction:row;gap:8px;border-top:1px solid #dae7e4}
+.ha-footer button{flex:1;min-height:44px;border-radius:12px}
+.ha-dialog label{min-width:0}
+.ha-dialog :is(label.block input,select){background:white;border:1px solid #cfe0dd;border-radius:11px;min-height:44px;width:100%;min-width:0;color:#12383a;font-size:15px}
+.ha-dialog :is(label.block input,select):focus{outline:2px solid #168571;box-shadow:none}
+.ha-dialog button[aria-pressed]{background:white}
+.ha-dialog button[aria-pressed=true]{background:#def4ec;border-color:#118473;color:#086455}
+.ha-dialog .bg-blue-600{background:#096b5e}
+.ha-dialog legend{font-weight:650;font-size:13px}
+.ha-schedule>div{gap:4px;margin-top:8px}
+.ha-schedule button{flex:1;border:1px solid #dbe8e4;padding:10px 0;font-weight:600;font-size:12px;border-radius:10px}
+.ha-dialog .ha-schedule>div:last-of-type [aria-pressed=true]{background:#123c3c;color:#c1fa63}
+.ha-retry{padding:16px;background:white;border-radius:14px;color:#075d50}
+@media(max-width:760px){
+.ha-cards{grid-template-columns:1fr}
+.ha-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ha-card{padding:12px}
+.ha-card,.ha-card>div.flex{gap:7px}
+.ha-tools .ha-primary{padding-inline:10px;font-size:13px}
+.ha-page .cp-title h1{font-size:20px}
+.ha-dialog[role=dialog]{padding-inline:12px}
+.ha-schedule button{font-size:11px}
+}
+
+.ha-dialog>div{flex-shrink:0}
+.ha-dialog .ha-search{position:sticky;top:56px;z-index:1}
+.ha-page .ha-tools .ha-search{position:static}

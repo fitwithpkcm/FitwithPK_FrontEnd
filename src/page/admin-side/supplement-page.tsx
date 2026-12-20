@@ -1,3 +1,7 @@
+import "../routine.css";
+import {ClientDirectory} from "./PlannerClient";
+import {useAuth} from "../../hooks/use-auth";
+import {ArrowLeft as BackIcon, Pill as PillIcon} from "lucide-react";
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -98,28 +102,28 @@ function SupplementFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-sm mx-4 rounded-2xl dark:bg-gray-900">
+      <DialogContent className="rt-dialog max-w-sm rounded-2xl dark:bg-gray-900">
         <DialogHeader>
           <DialogTitle className="text-base">
             {initial.IdSupplement ? "Edit Supplement" : "Add Supplement"}
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3 py-1">
+        <div className="rt-form">
           <div>
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Name *</label>
-            <Input value={form.Name} onChange={e => set("Name", e.target.value)} placeholder="e.g. Creatine, Vitamin D3" />
+            <Input aria-label="Supplement name" value={form.Name} onChange={e => set("Name", e.target.value)} placeholder="e.g. Creatine, Vitamin D3" />
           </div>
 
           <div>
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Dose</label>
-            <Input value={form.Dose ?? ""} onChange={e => set("Dose", e.target.value)} placeholder="e.g. 5g, 2 capsules" />
+            <Input aria-label="Dose" value={form.Dose ?? ""} onChange={e => set("Dose", e.target.value)} placeholder="e.g. 5g, 2 capsules" />
           </div>
 
           <div>
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Timing</label>
             <div className="relative">
-              <select
+              <select aria-label="Timing"
                 value={form.Timing}
                 onChange={e => set("Timing", e.target.value as SupplementTiming)}
                 className="w-full rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm px-3 py-2 appearance-none pr-8"
@@ -135,7 +139,7 @@ function SupplementFormDialog({
           <div>
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Duration</label>
             <div className="relative">
-              <select
+              <select aria-label="Duration"
                 value={form.Duration ?? ""}
                 onChange={e => set("Duration", e.target.value)}
                 className="w-full rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm px-3 py-2 appearance-none pr-8"
@@ -153,7 +157,7 @@ function SupplementFormDialog({
               Reminder Time <span className="font-normal">(optional)</span>
             </label>
             <Input
-              type="time"
+              aria-label="Reminder time" type="time"
               value={form.ReminderTime ?? ""}
               onChange={e => set("ReminderTime", e.target.value)}
             />
@@ -165,7 +169,7 @@ function SupplementFormDialog({
             <div className="flex gap-2">
               {(['Daily', 'Weekly'] as SupplementFrequency[]).map(f => (
                 <button
-                  key={f}
+                  key={f} aria-pressed={form.Frequency===f}
                   type="button"
                   onClick={() => { set("Frequency", f); if (f === 'Daily') set("DaysOfWeek", ""); }}
                   className={`flex-1 py-1.5 rounded-md text-sm border transition-colors ${form.Frequency === f ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700'}`}
@@ -184,7 +188,7 @@ function SupplementFormDialog({
                   const selected = parseDays(form.DaysOfWeek).includes(value);
                   return (
                     <button
-                      key={value}
+                      key={value} aria-pressed={selected}
                       type="button"
                       onClick={() => {
                         const current = parseDays(form.DaysOfWeek);
@@ -218,11 +222,11 @@ function SupplementFormDialog({
 
           <div>
             <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Notes</label>
-            <Input value={form.Notes ?? ""} onChange={e => set("Notes", e.target.value)} placeholder="e.g. Take with food" />
+            <Input aria-label="Notes" value={form.Notes ?? ""} onChange={e => set("Notes", e.target.value)} placeholder="e.g. Take with food" />
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="rt-footer">
           <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button size="sm" onClick={() => onSave(form)} disabled={saving || !form.Name.trim() || (form.Frequency === 'Weekly' && parseDays(form.DaysOfWeek).length === 0)}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
@@ -267,7 +271,7 @@ function SupplementDetailModal({
 
   return (
     <Dialog open={open} onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-sm mx-4 rounded-2xl dark:bg-gray-900 max-h-[80vh] flex flex-col">
+      <DialogContent className="rt-dialog max-w-sm rounded-2xl dark:bg-gray-900 max-h-[80vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-base flex items-center gap-2">
             <span>{TIMING_ICONS[supplement?.Timing as SupplementTiming] ?? "💊"}</span>
@@ -320,9 +324,11 @@ function SupplementDetailModal({
 // ── Main Page ─────────────────────────────────────────────────────
 
 export default function AdminSupplementPage() {
-  useEffect(() => { setBaseUrl(BASE_URL); console.log("Base URL set to PODA PODA:", ); }, []);
+  const {user}=useAuth();
+  useEffect(()=>{setBaseUrl(BASE_URL)},[]);
 
   const [selectedClient, setSelectedClient] = useState<number | null>(null);
+  const requested=React.useRef(window.history.state?.usr?.selectedUserID);
   const [tab, setTab] = useState<"supplements" | "adherence">("supplements");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<ISupplement | null>(null);
@@ -331,14 +337,15 @@ export default function AdminSupplementPage() {
 
   // ── queries ───────────────────────────────────────────────────
 
-  const { data: clientsRes, isLoading: clientsLoading } = useQuery({
-    queryKey: ["users-for-coach-supplement"],
+  const { data: clientsRes, isLoading: clientsLoading,isError:clientsError,refetch:retryClients } = useQuery({
+    queryKey: ["users-for-coach-supplement",user?.info?.EmailID],
     queryFn: () => getUserListForACoach({}),
     staleTime: 60_000,
   });
   const clients: IUser[] = (clientsRes?.data?.data ?? []).filter((c: IUser) => c.ActiveStatus === ACCESS_STATUS.ACTIVE.NUMBER);
 
-  const { data: suppsRes, isLoading } = useQuery({
+  useEffect(()=>{if(requested.current && clients.some(c=>c.IdUser===requested.current)){setSelectedClient(requested.current);requested.current=null}},[clients]);
+  const { data: suppsRes, isLoading, isError:suppError,refetch:retryPlan } = useQuery({
     queryKey: ["supplements", selectedClient],
     queryFn: () => getSupplementsForClient(selectedClient!),
     enabled: !!selectedClient,
@@ -346,7 +353,7 @@ export default function AdminSupplementPage() {
   });
   const supplements: ISupplement[] = Array.isArray(suppsRes?.data?.data) ? suppsRes.data.data : [];
 
-  const { data: adherenceRes } = useQuery({
+  const { data: adherenceRes,isLoading:loadingStats,isError:statsError,refetch:retryStats } = useQuery({
     queryKey: ["supplement-adherence", selectedClient],
     queryFn: () => getSupplementAdherence({ IdUser: selectedClient!, days: 30 }),
     enabled: !!selectedClient && tab === "adherence",
@@ -398,77 +405,38 @@ export default function AdminSupplementPage() {
     : "";
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden">
 
-      {/* header */}
-      <div className="bg-gradient-to-br from-blue-700 to-blue-900 text-white px-4 pt-12 pb-4">
-        <p className="text-lg font-bold">Supplements</p>
-        <p className="text-xs text-blue-200 mt-0.5">Assign and track client supplements</p>
-
-        {/* client picker */}
-        <div className="relative mt-3">
-          <User className="absolute left-3 top-2.5 h-4 w-4 text-violet-300 pointer-events-none" />
-          {clientsLoading ? (
-            <div className="h-10 bg-white/20 rounded-xl animate-pulse" />
-          ) : (
-            <select
-              value={selectedClient ?? ""}
-              onChange={e => setSelectedClient(e.target.value ? Number(e.target.value) : null)}
-              className="w-full pl-9 pr-4 py-2 bg-white/15 border border-white/20 rounded-xl text-sm text-white appearance-none focus:outline-none focus:ring-1 focus:ring-white/40"
-            >
-              <option value="" className="bg-violet-900 text-white">Select a client…</option>
-              {clients.map(c => (
-                <option key={c.IdUser} value={c.IdUser} className="bg-violet-900 text-white">
-                  {c.FirstName} {c.LastName}
-                </option>
-              ))}
-            </select>
-          )}
+    <div className="cp-page rt-coach">
+      <header className="cp-header">
+        <div className="cp-title">
+          {selectedClient&&<button aria-label="Choose another client" onClick={()=>setSelectedClient(null)}><BackIcon size={18}/></button>}
+          <h1><PillIcon size={21}/>{selectedClientName||"Supplements"}</h1>
         </div>
-      </div>
-
-      {/* tabs */}
-      <div className="flex-shrink-0 flex bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-        {(["supplements", "adherence"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`flex-1 py-2.5 text-sm font-semibold capitalize transition-colors ${
-              tab === t
-                ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-                : "text-gray-500 dark:text-gray-400"
-            }`}>
-            {t === "supplements" ? "Supplements" : "Adherence (30d)"}
-          </button>
-        ))}
-      </div>
-
-      {/* content */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
-
-        {!selectedClient && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
-              <User className="h-7 w-7 text-gray-400 dark:text-gray-600" />
-            </div>
-            <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Select a client</p>
-            <p className="text-xs text-gray-400 mt-1">Choose a client to manage their supplements.</p>
-          </div>
-        )}
-
+        {selectedClient&&<div className="wp-switch" role="group" aria-label="Supplements">
+          <button aria-pressed={tab==="supplements"} onClick={()=>setTab("supplements")}>Supplement plan</button>
+          <button aria-pressed={tab==="adherence"} onClick={()=>setTab("adherence")}>30-day adherence</button>
+        </div>}
+      </header>
+      <main key={tab+selectedClient} className="flex-1 overflow-y-auto px-4 py-4 pb-28">
+        {!selectedClient&&<div className="cp-start">
+          <h2>Choose a client</h2><p>Manage supplements, reminders and adherence.</p>
+          <ClientDirectory clients={clients} loading={clientsLoading} error={clientsError||clientsRes?.data.success===false} retry={()=>retryClients()} onPick={setSelectedClient}/>
+        </div>}
         {/* ── Supplements tab ─── */}
         {selectedClient && tab === "supplements" && (
           <>
-            <Button size="sm" onClick={() => { setEditing(blank(selectedClient)); setEditorOpen(true); }}
-              className="w-full bg-blue-600 hover:bg-blue-700">
-              <Plus className="h-4 w-4 mr-1" /> Add Supplement for {selectedClientName}
-            </Button>
 
+          <div className="rt-row rt-card"><div><small>Assigned supplements</small><h2>{supplements.length} in plan</h2></div>
+            <Button className="rt-primary" onClick={()=>{setEditing(blank(selectedClient));setEditorOpen(true)}}><Plus size={16}/>Add supplement</Button>
+          </div>
+          {(suppError||suppsRes?.data.success===false)&&<button onClick={()=>retryPlan()}>Unable to load plan. Retry</button>}
             {isLoading && (
               <div className="flex justify-center py-16">
                 <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
               </div>
             )}
 
-            {!isLoading && supplements.length === 0 && (
+            {!isLoading && !suppError && suppsRes?.data.success!==false && supplements.length === 0 && (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <p className="text-sm text-gray-400">No supplements assigned yet.</p>
               </div>
@@ -478,12 +446,12 @@ export default function AdminSupplementPage() {
               const group = grouped[timing];
               if (!group?.length) return null;
               return (
-                <div key={timing}>
+                <div className="rt-group" key={timing}>
                   <div className="flex items-center gap-2 mb-2 mt-1">
                     <span className="text-base">{TIMING_ICONS[timing]}</span>
                     <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{timing}</span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="rt-grid">
                     {group.map(s => (
                       <Card key={s.IdSupplement} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-sm">
                         <CardContent className="px-4 py-3 flex items-start justify-between gap-3">
@@ -519,11 +487,11 @@ export default function AdminSupplementPage() {
                             )}
                           </div>
                           <div className="flex gap-1 flex-shrink-0">
-                            <button onClick={() => { setEditing(s); setEditorOpen(true); }}
+                            <button aria-label={"Edit "+s.Name} onClick={() => { setEditing(s); setEditorOpen(true); }}
                               className="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors">
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <button onClick={() => { if (confirm("Remove this supplement?")) deleteMut.mutate(s.IdSupplement!); }}
+                            <button aria-label={"Remove "+s.Name} onClick={() => { if (confirm("Remove this supplement?")) deleteMut.mutate(s.IdSupplement!); }}
                               className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -541,13 +509,14 @@ export default function AdminSupplementPage() {
         {/* ── Adherence tab ─── */}
         {selectedClient && tab === "adherence" && (
           <>
-            {adherence.length === 0 ? (
+
+            {loadingStats?<p>Loading adherence…</p>:statsError||adherenceRes?.data.success===false?<button onClick={()=>retryStats()}>Unable to load adherence. Retry</button>:adherence.length===0?(
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <p className="text-sm text-gray-400">No adherence data yet.</p>
                 <p className="text-xs text-gray-400 mt-1">Client needs to start logging supplements.</p>
               </div>
             ) : (
-              <div className="space-y-2">
+<div className="rt-grid">
                 {adherence.map(a => {
                   const pct = a.TotalDays > 0 ? Math.round((a.DaysTaken / a.TotalDays) * 100) : 0;
                   const missed = a.TotalDays - a.DaysTaken;

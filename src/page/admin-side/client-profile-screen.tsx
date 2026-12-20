@@ -1,3 +1,5 @@
+import "../routine.css";
+import {ArrowLeft} from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { User, Calendar, FileText, Eye, Plus, Save, X, CheckCircle, AlertTriangle, Upload, Trash2, Bell, BellOff } from "lucide-react";
@@ -12,7 +14,7 @@ import { parseDob, ageFromDob } from "../../lib/utils";
 import moment from "moment";
 import { RENDER_URL } from "@/common/Urls";
 import { useNavigate, useLocation } from "react-router-dom";
-import { AdminPageHeader } from "../../components/layout/page-header";
+
 import { Switch } from "../../components/ui/switch";
 
 export default function ClientProfileScreen() {
@@ -42,7 +44,8 @@ export default function ClientProfileScreen() {
   }, []);
 
 
-  const { data: profileData } = useQuery<Partial<IUser> | undefined>({
+  const { data: profileData,isLoading:loadingProfile,refetch:retryProfile } = useQuery<Partial<IUser> | undefined>({
+    enabled:!!selectedUserID,
     queryKey: [`subscription_date_${selectedUserID}`],
     queryFn: async () => {
       const res = await getLoggedUserDetails({ IdUser: selectedUserID });
@@ -76,7 +79,7 @@ export default function ClientProfileScreen() {
     onError: () => toast.error('Failed to update notification preference'),
   });
 
-  const { data: medicalDocuments = [], isLoading: medicalDocsLoading } = useQuery<IMedicalDocument[]>({
+  const { data: medicalDocuments = [], isLoading: medicalDocsLoading,isError:docsError,refetch:retryDocs } = useQuery<IMedicalDocument[]>({
     queryKey: [`medical_documents_${selectedUserID}`],
     enabled: !!selectedUserID,
     queryFn: async () => {
@@ -555,7 +558,7 @@ export default function ClientProfileScreen() {
           </div>
         )}
 
-        {/* Document list */}
+        {docsError&&<button onClick={()=>retryDocs()}>Documents unavailable. Retry</button>}
         {medicalDocsLoading ? (
           <div className="text-center py-6 text-gray-400 text-sm">Loading…</div>
         ) : medicalDocuments.length === 0 ? (
@@ -632,37 +635,39 @@ export default function ClientProfileScreen() {
   );
 
   // Consolidated client profile view
-  const renderCompleteProfile = () => (
-    <div className="space-y-6">
 
-      {renderPaymentDetail()}
-
-      {/* Notification Preference */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
-              notificationsEnabled ? "bg-blue-50" : "bg-gray-100"
-            }`}>
-              {notificationsEnabled
-                ? <Bell className="w-4 h-4 text-blue-600" />
-                : <BellOff className="w-4 h-4 text-gray-400" />}
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-gray-800">Notifications</h3>
-              <p className="text-xs text-gray-500">
-                {notificationsEnabled ? "This client can receive push notifications" : "This client won't receive any notifications"}
-              </p>
-            </div>
-          </div>
-          <Switch
-            checked={notificationsEnabled}
-            disabled={savingNotificationPreference}
-            onCheckedChange={(checked) => saveNotificationPreference(checked)}
-          />
-        </div>
+  const sections=["Overview","Intake","Medical","Plan"] as const;
+  const [section,setSection]=useState<typeof sections[number]>(location.state?.managePlan?"Plan":"Overview");
+  const name=[profileData?.FirstName,profileData?.LastName].filter(Boolean).join(" ");
+  const go=(url:string)=>navigate(url,{state:{selectedUserID}});
+  return <div className="rt-page rt-client">
+    <header className="rt-head"><div className="rt-wrap">
+      <div className="rt-row">
+        <button aria-label="Back to clients" onClick={()=>selectedUserID?navigate(-1):navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}><ArrowLeft size={20}/></button>
+        <h1>{name||"Client profile"}</h1>
       </div>
-
+      {profileData&&<div className="rt-switch">{sections.map(s=>
+        <button key={s} onClick={()=>setSection(s)} aria-pressed={section===s}>{s}</button>)}</div>}
+    </div></header>
+    <main key={section}><div className="rt-wrap rt-stack">
+      {!selectedUserID?<button className="rt-card" onClick={()=>navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}>Choose a client</button>:
+        loadingProfile?<p>Loading profile…</p>:!profileData?<button onClick={()=>retryProfile()}>Unable to load profile. Retry</button>:<>
+        {section==="Overview"&&<>
+          <section className="rt-banner">
+            <small>{profileData.PlanName||"No plan assigned"}</small>
+            <h2>{profileData.OnBoardUserAttributes?.fitnessGoals||"Goal not recorded"}</h2>
+            <p>{[profileData.EmailID,profileData.Mobile].filter(Boolean).join(" · ")}</p>
+            <div className="rt-shortcuts">
+              <button onClick={()=>go(RENDER_URL.ADMIN_UPDATES)}>Check-ins</button>
+              <button onClick={()=>go(RENDER_URL.ADMIN_MEAL_PLAN)}>Meals</button>
+              <button onClick={()=>go(RENDER_URL.ADMIN_WORKOUT_PLAN)}>Workouts</button>
+              <button onClick={()=>go(RENDER_URL.ADMIN_SUPPLEMENTS)}>Supplements</button>
+            </div>
+          </section>
+      <button className="rt-card w-full text-left" onClick={()=>go(RENDER_URL.ADMIN_CLIENT_HEALTH)}>
+        <strong className="block">Health overview →</strong>
+        <span className="text-sm">Energy, BMI, waist ratios and cardiovascular risk</span>
+      </button>
       {/* Basic Information */}
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
@@ -703,47 +708,62 @@ export default function ClientProfileScreen() {
           </div>
         </div>
       </div>
+      {/* Notification Preference */}
+      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${
+              notificationsEnabled ? "bg-blue-50" : "bg-gray-100"
+            }`}>
+              {notificationsEnabled
+                ? <Bell className="w-4 h-4 text-blue-600" />
+                : <BellOff className="w-4 h-4 text-gray-400" />}
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-800">Notifications</h3>
+              <p className="text-xs text-gray-500">
+                {notificationsEnabled ? "This client can receive push notifications" : "This client won't receive any notifications"}
+              </p>
+            </div>
+          </div>
+          <Switch
+            checked={notificationsEnabled}
+            disabled={savingNotificationPreference}
+            onCheckedChange={(checked) => saveNotificationPreference(checked)}
+          />
+        </div>
+      </div>
 
+        </>}
+        {section==="Intake"&&<>
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">Body Measurements</h3>
         {renderMeasurements()}
       </div>
-
+      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">Goals</h3>
+        {renderGoals()}
+      </div>
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">Diet Data</h3>
         {renderDiet()}
       </div>
 
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Life Style</h3>
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">Lifestyle</h3>
         {renderLifestyle()}
       </div>
 
+        </>}
+        {section==="Medical"&&(
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">Medical Details</h3>
         {renderMedical()}
       </div>
 
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Goals</h3>
-        {renderGoals()}
-      </div>
-
-    </div>
-  );
-
-
-  return (
-    <div className="h-full w-full bg-gray-50 flex flex-col">
-      <AdminPageHeader
-        title="Client Profile"
-        subtitle={profileData ? `${profileData.FirstName} ${profileData.LastName}` : undefined}
-        onBack={() => navigate(-1)}
-      />
-
-      <div className="p-4 pb-20">
-        {renderCompleteProfile()}
-      </div>
-    </div>
-  );
+        )}
+        {section==="Plan"&&renderPaymentDetail()}
+      </>}
+    </div></main>
+  </div>;
 }

@@ -1,3 +1,4 @@
+import { missing } from "./dailyInsights";
 import moment from "moment";
 import { IUpdatesForUser } from "../interface/IDailyUpdates";
 
@@ -18,12 +19,5 @@ export function getReviewDate(currentDate: Date = new Date()): string {
 export function isDailyUpdateComplete(user: IUpdatesForUser, reviewDate: string): boolean {
   if (user.IdStats == null) return false;
   if (user.Day !== reviewDate) return false;
-  return (
-    user.Steps != null &&
-    user.Water != null &&
-    user.Diet_Follow != null &&
-    (user.WorkOut_Follow != null || user.WorkOut != null) &&
-    user.Weight != null &&
-    user.Sleep != null
-  );
+  return missing(user).length === 0;
 }

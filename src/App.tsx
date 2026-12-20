@@ -26,6 +26,7 @@ import NutriSwapScreen from './page/admin-side/nutriswap-screen';
 import SettingsScreen from './page/admin-side/admin-setting';
 import UserTargetsScreen from './page/admin-side/target-screen';
 import CoachManagementScreen from './page/admin-side/coach-management';
+import ClientHealth from './page/admin-side/client-health';
 import ClientProfileScreen from './page/admin-side/client-profile-screen';
 import PaymentHistoryScreen from './page/admin-side/payment-histroy-details';
 import PricingPlanManagementScreen from './page/admin-side/admin-pricing-plan';
@@ -131,6 +132,7 @@ function Router() {
       <Route path={RENDER_URL.ADMIN_SETTINGS} component={SettingsScreen} />
       <Route path={RENDER_URL.ADMIN_TARGETS} component={UserTargetsScreen} />
       <Route path={RENDER_URL.ADMIN_COACH_MANAGE} component={CoachManagementScreen} />
+      <Route path={RENDER_URL.ADMIN_CLIENT_HEALTH} component={ClientHealth} />
       <Route path={RENDER_URL.ADMIN_CLIENT_PROFILE} component={ClientProfileScreen} />
       <Route path={RENDER_URL.ADMIN_PAYMENT_HISTORY} component={PaymentHistoryScreen} />
       <Route path={RENDER_URL.ADMIN_COACH_PRICING} component={PricingPlanManagementScreen} />

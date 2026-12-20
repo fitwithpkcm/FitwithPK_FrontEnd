@@ -1,3 +1,4 @@
+import "../routine.css";
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
@@ -39,7 +40,7 @@ function isDueNow(reminderTime?: string): boolean {
 // ── Fire a browser notification (foreground only — background handled by FCM SW) ──
 
 function fireNotification(name: string, dose: string, timing: string) {
-  if (Notification.permission !== "granted") return;
+  if (typeof Notification!=="undefined" && Notification.permission !== "granted") return;
   // new Notification() is banned in PWA/SW contexts on Android; must use registration.showNotification()
   navigator.serviceWorker.ready.then(reg => {
     reg.showNotification("💊 Supplement Reminder", {
@@ -64,7 +65,7 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
 
   // ── Queries ──────────────────────────────────────────────────────
 
-  const { data: suppsRes, isLoading: suppsLoading } = useQuery({
+  const { data: suppsRes, isLoading: suppsLoading,isError:suppsError,refetch:retrySupps } = useQuery({
     queryKey: ["my-supplements"],
     queryFn: () => getMySupplements(),
     enabled: !!user,
@@ -72,7 +73,7 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
   });
   const supplements: ISupplement[] = Array.isArray(suppsRes?.data?.data) ? suppsRes.data.data : [];
 
-  const { data: logsRes, refetch: refetchLogs } = useQuery({
+  const { data: logsRes, refetch: refetchLogs,isLoading:logsLoading,isError:logsError } = useQuery({
     queryKey: ["my-supplement-logs", selectedDate],
     queryFn: () => getMySupplementLogs(selectedDate),
     enabled: !!user,
@@ -224,15 +225,10 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden">
 
-      {/* header */}
-      <div className="bg-gradient-to-br from-violet-700 to-violet-900 text-white px-4 pt-12 pb-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-lg font-bold">Supplements</p>
-            <p className="text-xs text-violet-200 mt-0.5">Daily supplement tracker</p>
-          </div>
+    <div className="rt-page rt-supp">
+      <header className="rt-head"><div className="rt-wrap">
+        <div className="rt-row"><h1>Supplements</h1>
           <button
             onClick={notifEnabled ? undefined : handleEnableNotif}
             disabled={fcmStatus === "requesting"}
@@ -255,44 +251,23 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
           </button>
         </div>
 
-        {/* date nav */}
-        <div className="flex items-center justify-between mt-4">
-          <button onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate, "DD-MM-YYYY").subtract(1, "day")))}
-            className="p-1.5 text-violet-200 hover:text-white">
-            <ChevronLeft className="h-5 w-5" />
+        <div className="rt-row rt-date">
+          <button aria-label="Previous day" onClick={()=>setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}><ChevronLeft/></button>
+          <button onClick={()=>setSelectedDate(ddmmyyyy(moment()))}>
+            {moment(selectedDate,"DD-MM-YYYY").format("ddd, D MMM YYYY")}<span>{isToday?"Today":"Return to today"}</span>
           </button>
-          <div className="text-center">
-            <p className="text-sm font-semibold">
-              {isToday ? "Today" : moment(selectedDate, "DD-MM-YYYY").format("D MMMM YYYY")}
-            </p>
-            {totalCount > 0 && (
-              <p className="text-xs text-violet-200 mt-0.5">
-                {takenCount}/{totalCount} taken {allTaken && "✅"}
-              </p>
-            )}
-          </div>
-          <button
-            onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate, "DD-MM-YYYY").add(1, "day")))}
-            disabled={isToday}
-            className="p-1.5 text-violet-200 hover:text-white disabled:opacity-30">
-            <ChevronRight className="h-5 w-5" />
-          </button>
+          <button disabled={isToday} aria-label="Next day" onClick={()=>setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").add(1,"day")))}><ChevronRight/></button>
         </div>
-
-        {/* progress bar */}
-        {totalCount > 0 && (
-          <div className="mt-3 bg-white/20 rounded-full h-1.5">
-            <div
-              className="bg-white h-1.5 rounded-full transition-all duration-500"
-              style={{ width: `${Math.round((takenCount / totalCount) * 100)}%` }}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* content */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 space-y-4">
-
+      </div></header>
+      <main><div className="rt-wrap">
+        {suppsError||logsError||suppsRes?.data.success===false||logsRes?.data.success===false?
+          <button onClick={()=>{retrySupps();refetchLogs()}}>Couldn’t load your schedule. Retry</button>:
+          logsLoading?<p>Loading logs…</p>:<>
+        {totalCount>0&&<div className="rt-banner">
+          <div className="rt-row"><b>{takenCount} of {totalCount} taken</b><span>{allTaken?"Complete":(totalCount-takenCount)+" remaining"}</span></div>
+          <progress aria-label="Supplements taken" value={takenCount} max={totalCount}/>
+        </div>}
+        {!suppsLoading&&supplements.length>0&&!totalCount&&<p className="rt-card">Nothing scheduled for this day.</p>}
         {suppsLoading && (
           <div className="flex justify-center py-16">
             <Loader2 className="h-7 w-7 animate-spin text-violet-500" />
@@ -314,14 +289,14 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
           if (!group?.length) return null;
 
           return (
-            <div key={timing}>
+            <section key={timing} className="rt-group">
               {/* timing header */}
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-base">{TIMING_ICONS[timing]}</span>
                 <span className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{timing}</span>
               </div>
 
-              <div className="space-y-2">
+              <div className="rt-grid">
                 {group.map(s => {
                   const log = logs.find(l => l.IdSupplement === s.IdSupplement);
                   const taken = log?.IsTaken === 1;
@@ -340,7 +315,7 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
 
                         {/* tick button */}
                         <button
-                          onClick={() => toggleTaken(s, taken)}
+                          aria-pressed={taken} aria-label={s.Name} onClick={() => toggleTaken(s, taken)}
                           disabled={logMut.isPending}
                           className={`flex-shrink-0 w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
                             taken
@@ -392,9 +367,10 @@ export default function SupplementPage({ embedded = false }: { embedded?: boolea
                   );
                 })}
               </div>
-            </div>
+            </section>
           );
         })}
+</>}</div>
       </main>
 
       <MobileNav />

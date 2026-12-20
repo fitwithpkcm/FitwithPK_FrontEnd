@@ -2,7 +2,10 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Flame, Loader2, Pencil, Plus, Trash2, Trophy, Zap } from "lucide-react";
+import {ClientDirectory} from "./PlannerClient";
+import {useAuth} from "../../hooks/use-auth";
+import "./habit-admin.css";
+import { ArrowLeft, BookOpen, CalendarDays, ChartNoAxesCombined, CircleCheck, Search, Check, Flame, Loader2, Pencil, Plus, Trash2, Trophy, Zap } from "lucide-react";
 import moment from "moment";
 import toast from "react-hot-toast";
 
@@ -47,7 +50,12 @@ const blankHabit = (): IHabit => ({
 
 export default function AdminHabitPage() {
   const [selectedClient, setSelectedClient] = useState<number | null>(null);
-  const [tab, setTab] = useState<Tab>("assigned");
+  const {user}=useAuth();
+  const coach=user?.info?.EmailID;
+  const [clientView,setClientView]=useState<"assigned"|"adherence">("assigned");
+  const [showLibrary,setShowLibrary]=useState(false);
+  const tab: Tab=showLibrary?"library":clientView;
+  const [search,setSearch]=useState("");
   const [editingHabit, setEditingHabit] = useState<IHabit | null>(null);
   const [editingAssignment, setEditingAssignment] = useState<IHabitAssignment | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -56,8 +64,8 @@ export default function AdminHabitPage() {
     setBaseUrl(BASE_URL);
   }, []);
 
-  const { data: clientsRes, isLoading: clientsLoading } = useQuery({
-    queryKey: ["users-for-coach-habits"],
+  const { data: clientsRes, isLoading: clientsLoading,isError:clientError,refetch:retryClients } = useQuery({
+    queryKey: ["users-for-coach-habits",coach],
     queryFn: () => getUserListForACoach({}),
     staleTime: 60_000,
   });
@@ -67,21 +75,21 @@ export default function AdminHabitPage() {
     return c ? `${c.FirstName} ${c.LastName ?? ""}`.trim() : "";
   }, [clients, selectedClient]);
 
-  const { data: libraryRes, isLoading: libraryLoading } = useQuery({
-    queryKey: ["habit-library"],
+  const { data: libraryRes, isLoading: libraryLoading,isError:libraryError,refetch:retryLibrary } = useQuery({
+    queryKey: ["habit-library",coach],
     queryFn: () => getHabitLibrary(),
   });
-  const library: IHabit[] = libraryRes?.data?.data ?? [];
+  const library: IHabit[] = Array.isArray(libraryRes?.data?.data)?libraryRes.data.data:[];
 
-  const { data: assignedRes, isLoading: assignedLoading } = useQuery({
+  const { data: assignedRes, isLoading: assignedLoading,isError:assignmentError,refetch:retryAssignments } = useQuery({
     queryKey: ["habit-assignments", selectedClient],
     queryFn: () => getHabitAssignmentsForClient(selectedClient!),
     enabled: !!selectedClient,
     staleTime: 0,
   });
-  const assigned: IHabitAssignment[] = assignedRes?.data?.data ?? [];
+  const assigned: IHabitAssignment[] = Array.isArray(assignedRes?.data?.data)?assignedRes.data.data:[];
 
-  const { data: statsRes, isLoading: statsLoading } = useQuery({
+  const { data: statsRes, isLoading: statsLoading,isError:statsError,refetch:retryStats } = useQuery({
     queryKey: ["habit-client-stats", selectedClient],
     queryFn: () => getClientHabitStats({ IdUser: selectedClient!, days: STATS_DAYS }),
     enabled: !!selectedClient && tab === "adherence",
@@ -102,6 +110,9 @@ export default function AdminHabitPage() {
       if (!res.data?.success) return toast.error(res.data?.message ?? "Failed to save");
       toast.success("Library updated");
       queryClient.invalidateQueries({ queryKey: ["habit-library"] });
+      queryClient.invalidateQueries({queryKey:["habit-assignments"]});
+      queryClient.invalidateQueries({queryKey:["habit-client-stats"]});
+      setSearch("");
       setEditingHabit(null);
     },
     onError: () => toast.error("Failed to save habit"),
@@ -109,7 +120,8 @@ export default function AdminHabitPage() {
 
   const deleteLibraryMut = useMutation({
     mutationFn: deleteLibraryHabit,
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if(!res.data.success)return toast.error(res.data.message||"Unable to remove habit");
       toast.success("Removed from library");
       queryClient.invalidateQueries({ queryKey: ["habit-library"] });
     },
@@ -140,70 +152,48 @@ export default function AdminHabitPage() {
 
   const unassignMut = useMutation({
     mutationFn: unassignHabit,
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if(!res.data.success)return toast.error(res.data.message||"Unable to remove habit");
       toast.success("Habit removed");
       invalidateClient();
     },
     onError: () => toast.error("Failed to remove habit"),
   });
 
+  const matches=library.filter(h=>matchesHabit(h,search));
   return (
-    <div className="min-h-screen bg-gray-50 pb-28 dark:bg-gray-950">
-      <header className="bg-gradient-to-r from-blue-700 to-blue-600 px-4 pb-4 pt-6 text-white">
-        <h1 className="text-xl font-bold">Habit tracker</h1>
-        <p className="mt-0.5 text-sm text-blue-100">Build habits, assign them, watch the streaks</p>
-
-        <select
-          value={selectedClient ?? ""}
-          onChange={(e) => setSelectedClient(e.target.value ? Number(e.target.value) : null)}
-          aria-label="Select a client"
-          className="mt-3 w-full rounded-lg border-0 bg-white/20 px-3 py-2.5 text-sm font-semibold text-white backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-white/50 [&>option]:text-gray-900"
-        >
-          <option value="">{clientsLoading ? "Loading clients…" : "Select a client…"}</option>
-          {clients.map((c) => (
-            <option key={c.IdUser} value={c.IdUser}>
-              {c.FirstName} {c.LastName}
-            </option>
-          ))}
-        </select>
+    <div className="cp-page ha-page">
+      <header className="cp-header">
+        <div className="cp-title">
+          {(showLibrary||selectedClient)&&<button aria-label={showLibrary?"Back to habits":"Choose another client"} onClick={()=>showLibrary?setShowLibrary(false):setSelectedClient(null)}><ArrowLeft size={18}/></button>}
+          <h1>{!selectedClient&&!showLibrary&&<CircleCheck size={22}/>}{showLibrary?"Habit library":selectedClientName||"Habits"}</h1>
+          {!showLibrary&&<button className="wp-library" onClick={()=>setShowLibrary(true)}><BookOpen size={16}/>Library</button>}
+        </div>
+        {!showLibrary&&selectedClient&&<div className="wp-switch" role="group" aria-label="Client habits">
+          <button aria-pressed={tab==="assigned"} onClick={()=>setClientView("assigned")}><CalendarDays/>Assigned</button>
+          <button aria-pressed={tab==="adherence"} onClick={()=>setClientView("adherence")}><ChartNoAxesCombined/>Progress</button>
+        </div>}
       </header>
-
-      <nav className="flex border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" role="tablist">
-        {([["assigned", "Assigned"], ["library", "Library"], ["adherence", "Progress"]] as const).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={`flex-1 border-b-2 py-3 text-sm font-semibold transition-colors ${
-              tab === key
-                ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
-                : "border-transparent text-gray-500 dark:text-gray-400"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-
-      <main className="px-4 py-4">
+      <main key={tab+selectedClient} className="flex-1 overflow-y-auto px-4 py-4 pb-28">
+        {!showLibrary&&!selectedClient&&<div className="cp-start">
+          <h2>Choose a client</h2><p>Set a routine, adjust reminders or review streaks.</p>
+          <ClientDirectory clients={clients} loading={clientsLoading} error={clientError||clientsRes?.data?.success===false} retry={()=>retryClients()} onPick={setSelectedClient}/>
+        </div>}
         {/* ── Library — client-independent, so it renders without a selection ── */}
         {tab === "library" && (
           <div className="space-y-3">
-            <Button className="w-full" onClick={() => setEditingHabit(blankHabit())}>
+            <div className="ha-tools"><HabitSearch value={search} change={setSearch}/><Button className="ha-primary" onClick={() => setEditingHabit(blankHabit())}>
               <Plus className="mr-1.5 h-4 w-4" /> New habit
-            </Button>
-
-            {libraryLoading ? (
+            </Button></div>
+            {libraryError||libraryRes?.data?.success===false?<Retry run={retryLibrary}/>:libraryLoading ? (
               <Spinner />
             ) : library.length === 0 ? (
               <Empty text="No habits in the library yet." />
             ) : (
-              library.map((h) => {
+              !matches.length?<Empty text="No matching habits."/>: <div className="ha-cards">{matches.map((h) => {
                 const c = habitColor(h.ColorKey);
                 return (
-                  <div key={h.IdHabit} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+                  <div key={h.IdHabit} className="ha-card flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
                     <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${c.bg} ${c.text}`}>
                       <HabitIcon name={h.Icon} className="h-4 w-4" />
                     </div>
@@ -237,37 +227,38 @@ export default function AdminHabitPage() {
                     </button>
                   </div>
                 );
-              })
+              })}</div>
             )}
           </div>
         )}
 
         {/* ── Assigned ── */}
-        {tab === "assigned" && (
-          !selectedClient ? (
-            <Empty text="Select a client to manage their habits." />
-          ) : (
+        {tab==="assigned"&&selectedClient&&(
             <div className="space-y-3">
-              <Button className="w-full" onClick={() => setPickerOpen(true)}>
-                <Plus className="mr-1.5 h-4 w-4" /> Assign habits to {selectedClientName}
-              </Button>
-
-              {assignedLoading ? (
+              <div className="ha-tools">
+                <h2>Routine <span>{assigned.length}</span></h2>
+                <Button className="ha-primary" disabled={assignedLoading||libraryLoading||assignmentError||libraryError||assignedRes?.data?.success===false||libraryRes?.data?.success===false}
+                  onClick={()=>library.length?setPickerOpen(true):setShowLibrary(true)}>
+                  <Plus size={16}/>{library.length?"Assign habits":"Open library"}
+                </Button>
+              </div>
+              {(libraryError||libraryRes?.data?.success===false)&&<Retry run={retryLibrary}/>}
+              {assignmentError||assignedRes?.data?.success===false?<Retry run={retryAssignments}/>:assignedLoading ? (
                 <Spinner />
               ) : assigned.length === 0 ? (
                 <Empty text="No habits assigned yet." />
               ) : (
-                assigned.map((a) => {
+                <div className="ha-cards">{assigned.map((a) => {
                   const c = habitColor(a.ColorKey);
                   const everyDay = a.DaysOfWeek === EVERY_DAY;
                   return (
-                    <div key={a.IdAssignment} className="rounded-xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+                    <div key={a.IdAssignment} className="ha-card rounded-xl border border-gray-100 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
                       <div className="flex items-center gap-3">
                         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${c.bg} ${c.text}`}>
                           <HabitIcon name={a.Icon} className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-gray-900 dark:text-white">{a.Name}</p>
+                          <p className="break-words text-sm font-bold text-gray-900 dark:text-white">{a.Name}</p>
                           <p className="text-[11px] text-gray-500 dark:text-gray-400">
                             {a.TargetCount} {a.Unit}
                             {!!a.ReminderTime && ` · reminder ${a.ReminderTime}`}
@@ -291,41 +282,39 @@ export default function AdminHabitPage() {
                         </button>
                       </div>
 
-                      <div className="mt-2 flex gap-1 pl-12">
+                      <div className="ha-days">
                         {DAYS_OF_WEEK.map((d) => {
                           const on = everyDay || a.DaysOfWeek.split(",").includes(d.value);
                           return (
                             <span
                               key={d.value}
-                              title={d.label}
+                              title={d.label} data-active={on}
                               className={`flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold ${
                                 on ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300" : "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600"
                               }`}
                             >
-                              {d.short}
+                              {d.label}
                             </span>
                           );
                         })}
                       </div>
                     </div>
                   );
-                })
+                })}</div>
               )}
             </div>
-          )
         )}
 
         {/* ── Progress — the same views the student sees ── */}
-        {tab === "adherence" && (
-          !selectedClient ? (
-            <Empty text="Select a client to see their progress." />
-          ) : statsLoading ? (
+        {tab==="adherence"&&selectedClient&&(
+          statsError||statsRes?.data?.success===false?<Retry run={retryStats}/>:statsLoading ? (
             <Spinner />
           ) : !clientStats ? (
             <Empty text="No habit data for this client yet." />
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
+              <h2 className="text-xl font-bold">Habit progress</h2>
+              <div className="ha-stats">
                 <MetricTile icon={<Flame className="h-4 w-4 text-orange-500" />} label="Current streak" value={`${clientStats.Stats.CurrentStreak}`} suffix="days" />
                 <MetricTile icon={<Trophy className="h-4 w-4 text-amber-500" />} label="Best streak" value={`${clientStats.Stats.BestStreak}`} suffix="days" />
                 <MetricTile icon={<Check className="h-4 w-4 text-emerald-500" />} label="Perfect days" value={`${clientStats.Stats.PerfectDays}`} />
@@ -433,7 +422,7 @@ function LibraryHabitDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="ha-dialog max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{form.IdHabit ? "Edit habit" : "New habit"}</DialogTitle>
         </DialogHeader>
@@ -483,7 +472,7 @@ function LibraryHabitDialog({
             Set the target in the same unit the tracker stores.
           </p>
 
-          <Field label="Icon">
+          <fieldset><legend className="text-xs font-semibold mb-2">Icon</legend>
             <div className="grid grid-cols-7 gap-1.5">
               {HABIT_ICON_CHOICES.map((name) => (
                 <button
@@ -502,10 +491,10 @@ function LibraryHabitDialog({
                 </button>
               ))}
             </div>
-          </Field>
+          </fieldset>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="ha-footer">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={saving || !form.Name.trim()} onClick={() => onSave(form)}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
@@ -530,6 +519,9 @@ function AssignPickerDialog({
   onAssign: (habits: Array<{ IdHabit: number; TargetCount: number; DaysOfWeek: string; StartDate: string }>) => void;
 }) {
   const [picked, setPicked] = useState<number[]>([]);
+  const [query,setQuery]=useState("");
+  const [schedule,setSchedule]=useState(EVERY_DAY);
+  const [start,setStart]=useState(moment().format("YYYY-MM-DD"));
   const available = library.filter((h) => !alreadyAssigned.includes(h.IdHabit!));
 
   const toggle = (id: number) =>
@@ -537,31 +529,33 @@ function AssignPickerDialog({
 
   const submit = () =>
     onAssign(
-      picked.map((id) => {
+      picked.filter(id=>available.some(h=>h.IdHabit===id)).map((id) => {
         const h = library.find((x) => x.IdHabit === id)!;
         return {
           IdHabit: id,
           TargetCount: h.DefaultTargetCount,
-          DaysOfWeek: EVERY_DAY,
-          StartDate: moment().format(WIRE),
+          DaysOfWeek: schedule,
+          StartDate: moment(start,"YYYY-MM-DD").format(WIRE),
         };
       })
     );
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="ha-dialog max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Assign to {clientName}</DialogTitle>
         </DialogHeader>
 
         {available.length === 0 ? (
           <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-            Every library habit is already assigned. Add a new one in the Library tab.
+            No more habits to assign. Create one in the library.
           </p>
         ) : (
           <div className="space-y-1.5">
-            {available.map((h) => {
+            <HabitSearch value={query} change={setQuery}/>
+            {!available.some(h=>matchesHabit(h,query))&&<Empty text="No matching habits."/>}
+            {available.filter(h=>matchesHabit(h,query)).map((h) => {
               const c = habitColor(h.ColorKey);
               const on = picked.includes(h.IdHabit!);
               return (
@@ -596,13 +590,14 @@ function AssignPickerDialog({
           </div>
         )}
 
-        <p className="text-[11px] text-gray-500 dark:text-gray-400">
-          Assigned for every day starting today. Adjust days and targets afterwards.
-        </p>
+        {!!picked.length&&<div className="space-y-3">
+          <Schedule value={schedule} change={setSchedule}/>
+          <Field label="Start date"><Input type="date" value={start} onChange={e=>setStart(e.target.value)}/></Field>
+        </div>}
 
-        <DialogFooter>
+        <DialogFooter className="ha-footer">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={saving || picked.length === 0} onClick={submit}>
+          <Button disabled={saving || !start || !schedule || !picked.some(id=>available.some(h=>h.IdHabit===id))} onClick={submit}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             Assign {picked.length || ""}
           </Button>
@@ -625,15 +620,9 @@ function AssignmentDialog({
   const days = form.DaysOfWeek ? form.DaysOfWeek.split(",") : [];
   const badRange =
     !!form.EndDate && moment(form.EndDate, WIRE).isBefore(moment(form.StartDate, WIRE), "day");
-  const toggleDay = (value: string) => {
-    const next = days.includes(value) ? days.filter((d) => d !== value) : [...days, value];
-    // Keep stored order stable (Mon→Sun) so the string compares cleanly to EVERY_DAY.
-    set("DaysOfWeek", next.sort().join(","));
-  };
-
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="ha-dialog max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{form.Name}</DialogTitle>
         </DialogHeader>
@@ -648,27 +637,7 @@ function AssignmentDialog({
             </Field>
           </div>
 
-          <Field label="Days of the week">
-            <div className="flex gap-1.5">
-              {DAYS_OF_WEEK.map((d) => {
-                const on = days.includes(d.value);
-                return (
-                  <button
-                    key={d.value}
-                    type="button"
-                    aria-label={d.label}
-                    aria-pressed={on}
-                    onClick={() => toggleDay(d.value)}
-                    className={`flex h-9 flex-1 items-center justify-center rounded-lg text-xs font-bold transition-colors ${
-                      on ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400"
-                    }`}
-                  >
-                    {d.short}
-                  </button>
-                );
-              })}
-            </div>
-          </Field>
+          <Schedule value={form.DaysOfWeek} change={value=>set("DaysOfWeek",value)}/>
           <p className="-mt-1 text-[11px] text-gray-500 dark:text-gray-400">
             Days that are off count as rest days — they won't break the student's streak.
           </p>
@@ -706,7 +675,7 @@ function AssignmentDialog({
           </Field>
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="ha-footer">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={saving || days.length === 0 || badRange} onClick={() => onSave(form)}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
@@ -716,4 +685,24 @@ function AssignmentDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+function Retry({run}:{run:()=>void}){
+  return <button className="ha-retry" onClick={()=>run()}>Couldn’t load habits. Retry</button>
+}
+function matchesHabit(h:IHabit,q:string){
+  return [h.Name,h.Category,h.LinkedMetric,h.Description].join(" ").toLowerCase().includes(q.trim().toLowerCase());
+}
+function HabitSearch({value,change}:{value:string;change:(s:string)=>void}){
+  return <label className="ha-search"><Search size={17}/><input aria-label="Search habits" type="search" placeholder="Search habits or categories" value={value} onChange={e=>change(e.target.value)}/></label>
+}
+function Schedule({value,change}:{value:string;change:(v:string)=>void}){
+  const days=value.split(",").filter(Boolean);
+  return <fieldset className="ha-schedule"><legend>Repeat on</legend>
+    <div>{[[EVERY_DAY,"Daily"],["1,2,3,4,5","Weekdays"],["6,7","Weekends"]].map(([key,label])=>
+      <button key={key} aria-pressed={value===key} onClick={()=>change(key)}>{label}</button>)}</div>
+    <div>{DAYS_OF_WEEK.map(d=><button key={d.value} aria-pressed={days.includes(d.value)}
+      onClick={()=>change((days.includes(d.value)?days.filter(x=>x!==d.value):[...days,d.value]).sort().join(","))}>{d.label}</button>)}</div>
+    {!days.length&&<small>Choose at least one day.</small>}
+  </fieldset>
 }

@@ -1,3 +1,10 @@
+import "../routine.css";
+import {getWeeklyUpdate} from "../../services/UpdateServices";
+import {chronologicalMeasurements} from "../../lib/coachMeasurements";
+import {progress as goalProgress} from "../../lib/weeklyReview";
+import {RENDER_URL} from "../../common/Urls";
+import {useNavigate} from "react-router-dom";
+import moment from "moment";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../hooks/use-auth";
@@ -39,12 +46,12 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<"profile" | "coach">("profile");
   const [themeSettingsOpen, setThemeSettingsOpen] = useState(false);
   const [showGoalDialog, setShowGoalDialog] = useState(false);
-  const [goalWeight, setGoalWeight] = useState("70");
+  const [goalWeight, setGoalWeight] = useState("");
   const [goalType, setGoalType] = useState<"weight-loss" | "muscle-gain" | "maintenance">("weight-loss");
   const [showTestimonialForm, setShowTestimonialForm] = useState(false);
   const [testimonialText, setTestimonialText] = useState("");
   const [testimonialRating, setTestimonialRating] = useState(5);
-  const [profilePhotoPreview, setProfilePhotoPreview] = useState<string | null>("/attached_assets/WhatsApp%20Image%202025-05-11%20at%2016.52.46.jpeg");
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState<string | null>(null);
   const [testimonialPhotos, setTestimonialPhotos] = useState<string[]>([]);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [showProfilePhotoPreview, setShowProfilePhotoPreview] = useState(false);
@@ -60,12 +67,12 @@ export default function ProfilePage() {
 
   // Fetch user's body measurements
   const { data: myCoachDetails } = useQuery<ICoach>({
-    queryKey: ["get_coach"],
+    queryKey: ["get_coach",user?.info?.IdUser],
     queryFn: () => getMyCoachDetails(0).then((res: ApiResponse<ICoach>) => res.data.data)
   });
 
-  const { data: loggedUserDetails } = useQuery<Partial<IUser> | null | undefined>({
-    queryKey: ["get_mydetails"],
+  const { data: loggedUserDetails,isLoading:loadingProfile,refetch:retryProfile } = useQuery<Partial<IUser> | null | undefined>({
+    queryKey: ["get_mydetails",user?.info?.IdUser],
     queryFn: async () => {
       try {
         const res = await getLoggedUserDetails(0) as ApiResponse<Partial<IUser[]>>;
@@ -83,7 +90,7 @@ export default function ProfilePage() {
 
 
 
-  console.log("logged user details", loggedUserDetails);
+
 
   const handleLogout = () => {
     logoutMutation.mutate();
@@ -174,150 +181,73 @@ export default function ProfilePage() {
     );
   };
 
+
+  const navigate=useNavigate();
+  const {data:measurements=[]}=useQuery({
+    queryKey:["profile-measures",user?.info?.IdUser],enabled:!!user,
+    queryFn:async()=>{
+      const res=await getWeeklyUpdate({limited:false});
+      return chronologicalMeasurements(Array.isArray(res.data.data)?res.data.data:[]);
+    }
+  });
+  const latest=measurements.at(-1);
+  const bio=loggedUserDetails?.OnBoardUserAttributes;
+  const body=loggedUserDetails?.MainBodyAttributes;
+  const start=measurements[0]?.Weight??bio?.weight??body?.weight;
+  const current=latest?.Weight??body?.weight??bio?.weight;
+  const target=Number(goalWeight||body?.target_weight)||undefined;
+  const pct=goalProgress(start,current,target);
+  const end=loggedUserDetails?.EndDate?moment(loggedUserDetails.EndDate):null;
+  const name=[loggedUserDetails?.FirstName,loggedUserDetails?.LastName].filter(Boolean).join(" ");
+  useEffect(()=>()=>{if(profilePhotoPreview)URL.revokeObjectURL(profilePhotoPreview)},[profilePhotoPreview]);
+
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
-      <PageHeader
-        title="My Profile"
-        right={
-          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "profile" | "coach")} className="w-[180px]">
-            <TabsList className="grid grid-cols-2 bg-white/20 rounded-lg">
-              <TabsTrigger value="profile" className="text-white data-[state=active]:bg-white data-[state=active]:text-blue-700 text-xs">Me</TabsTrigger>
-              <TabsTrigger value="coach" className="text-white data-[state=active]:bg-white data-[state=active]:text-blue-700 text-xs">Coach</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        }
-      />
-
-      <main className="flex-1 overflow-y-auto px-4 py-6 pb-28 sm:px-6 bg-gray-50 dark:bg-gray-950">
-        <Tabs value={activeTab} className="w-full">
-          <TabsContent value="profile" className="mt-0 space-y-6">
-            {/* Profile Info */}
-            <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-              {loggedUserDetails && <CardContent className="p-5">
-                <div className="flex items-center">
-                  <div className="relative">
-                    <div
-                      className="w-20 h-20 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 flex-shrink-0 flex items-center justify-center text-gray-500 dark:text-gray-400 cursor-pointer"
-                      onClick={() => setShowProfilePhotoPreview(true)}
-                    >
-                      {loggedUserDetails?.FirstName ? (
-                        <span className="text-2xl font-semibold">
-                          {loggedUserDetails.FirstName.substring(0, 1).toUpperCase()}
-                        </span>
-                      ) : (
-                        <svg className="h-12 w-12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M20 21V19C20 17.9391 19.5786 16.9217 18.8284 16.1716C18.0783 15.4214 17.0609 15 16 15H8C6.93913 15 5.92172 15.4214 5.17157 16.1716C4.42143 16.9217 4 17.9391 4 19V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M12 11C14.2091 11 16 9.20914 16 7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7C8 9.20914 9.79086 11 12 11Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </div>
-                    <button
-                      className="absolute -bottom-1 -right-1 bg-white dark:bg-gray-950 rounded-full p-1 shadow-sm cursor-pointer"
-                      onClick={() => document.getElementById('profile-photo-input')?.click()}
-                    >
-                      <div className="bg-secondary-500 rounded-full w-6 h-6 flex items-center justify-center">
-                        <PencilIcon className="h-3 w-3 text-white" />
-                      </div>
-                    </button>
-                    <input
-                      id="profile-photo-input"
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) {
-                          // Create a preview of the uploaded image
-                          const previewUrl = URL.createObjectURL(file);
-                          setProfilePhotoPreview(previewUrl);
-
-                          // This would be replaced with an API call in a real app
-                          setTimeout(() => {
-                            alert("Profile photo updated successfully!");
-                          }, 500);
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="ml-5">
-                    <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100"><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                      {loggedUserDetails?.FirstName && loggedUserDetails?.LastName
-                        ? `${loggedUserDetails.FirstName} ${loggedUserDetails.LastName}`
-                        : "----"}
-                    </h2></h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{loggedUserDetails?.EmailID}</p>
-                    <div className="flex items-center mt-1 text-xs text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 py-1 px-2 rounded inline-block">
-                      <Award className="h-3 w-3 mr-1 text-amber-500" />
-                      <span>Member since {2025}</span>
-                    </div>
-                  </div>
+    <div className="rt-page rt-profile">
+      <header className="rt-head"><div className="rt-wrap">
+        <h1>My profile</h1>
+        <div className="rt-switch">
+          <button aria-pressed={activeTab==="profile"} onClick={()=>setActiveTab("profile")}>Personal</button>
+          <button aria-pressed={activeTab==="coach"} onClick={()=>setActiveTab("coach")}>My coach</button>
+        </div>
+      </div></header>
+      <main key={activeTab}><div className="rt-wrap">
+        <Tabs value={activeTab}>
+          <TabsContent value="profile" className="rt-stack">
+            {loadingProfile?<p>Loading profile…</p>:!loggedUserDetails?<button onClick={()=>retryProfile()}>Couldn’t load your profile. Retry</button>:<>
+            <section className="rt-banner">
+              <div className="rt-identity">
+                <button className="rt-avatar" aria-label="Profile photo preview" onClick={()=>profilePhotoPreview?setShowProfilePhotoPreview(true):document.getElementById("profile-photo-input")?.click()}>
+                  {profilePhotoPreview?<img src={profilePhotoPreview} alt="Preview"/>:name[0]?.toUpperCase()||"—"}
+                </button>
+                <div><h2>{name||"My account"}</h2><p>{loggedUserDetails.EmailID}</p>
+                  <label className="rt-photo">Preview photo
+                    <input hidden id="profile-photo-input" type="file" accept="image/*" onChange={e=>{
+                      const file=e.target.files?.[0];if(file)setProfilePhotoPreview(URL.createObjectURL(file));
+                    }}/>
+                  </label>
                 </div>
-
-                <div className="grid grid-cols-3 gap-4 mt-6">
-                  <div className="text-center">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Weight</p>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{loggedUserDetails?.MainBodyAttributes?.weight} {UNITS.WEIGHT.KILO}</p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Height</p>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{loggedUserDetails?.MainBodyAttributes?.height} {UNITS.HEIGHT.CENTI} </p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Body Fat</p>
-                    <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">--</p>
-                  </div>
-                </div>
-              </CardContent>
-              }
-            </Card>
-
-            {/* Fitness Goal */}
-            <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-medium text-gray-800 dark:text-gray-200">Fitness Goal</h3>
-                  <Button
-                    variant="link"
-                    className="text-primary-600 text-sm p-0 h-auto"
-                    onClick={() => {
-                      // Pre-populate with existing data
-                      setGoalWeight("70");
-                      setGoalType(goalType);
-                      // Open the dialog
-                      setShowGoalDialog(true);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                </div>
-
-                <div className="border border-gray-200 dark:border-gray-800 rounded-xl p-4 bg-gray-50 dark:bg-gray-950">
-                  <div className="flex items-center mb-3">
-                    <div className="w-8 h-8 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center">
-                      <svg className="h-4 w-4 text-primary-600" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M8 21V16.8C8 16.2477 8.44772 15.8 9 15.8H15C15.5523 15.8 16 16.2477 16 16.8V21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M12 12L17 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M10.3 8.5C10.1071 8.37389 9.94812 8.20813 9.83235 8.01479C9.71659 7.82146 9.64706 7.60461 9.62949 7.38114C9.61193 7.15767 9.64674 6.93359 9.73064 6.726C9.81455 6.51841 9.94506 6.33252 10.1156 6.18128C10.2861 6.03004 10.4918 5.91768 10.7138 5.85336C10.9359 5.78903 11.1686 5.77456 11.3962 5.81079C11.6238 5.84702 11.8404 5.93306 12.031 6.06275C12.2216 6.19244 12.3813 6.36282 12.5 6.562L12 7.5L12.5 6.562C12.6187 6.76118 12.7784 6.93156 12.969 7.06125C13.1596 7.19094 13.3762 7.27698 13.6038 7.31321C13.8314 7.34944 14.0641 7.33497 14.2862 7.27064C14.5082 7.20632 14.7139 7.09396 14.8844 6.94272C15.0549 6.79148 15.1854 6.60559 15.2694 6.398C15.3533 6.19041 15.3881 5.96633 15.3705 5.74286C15.3529 5.51939 15.2834 5.30254 15.1676 5.10921C15.0519 4.91587 14.8929 4.75011 14.7 4.624L12 7.5L14.7 4.624C14.3102 4.33133 13.8499 4.16665 13.3753 4.15305C12.9007 4.13946 12.4329 4.27752 12.0286 4.54684C11.6243 4.81616 11.3028 5.2042 11.1077 5.65865C10.9127 6.11309 10.8533 6.61344 10.9379 7.09768C11.0225 7.58192 11.2477 8.02783 11.5833 8.38095C11.9189 8.73407 12.3491 8.97918 12.8204 9.08611C13.2917 9.19305 13.7831 9.15595 14.234 8.97925C14.6849 8.80255 15.0742 8.49391 15.35 8.095L12 7.5L15.35 8.095C15.6275 7.69507 15.7884 7.22797 15.8144 6.74419C15.8404 6.26041 15.7305 5.7797 15.4969 5.35402C15.2633 4.92833 14.9142 4.57426 14.4869 4.33027C14.0596 4.08628 13.5712 3.96267 13.0753 3.9747C12.5793 3.98673 12.0967 4.13391 11.6826 4.40069C11.2686 4.66748 10.9374 5.04359 10.7254 5.4835C10.5135 5.92342 10.4291 6.41259 10.4819 6.89748C10.5347 7.38237 10.7228 7.84353 11.0245 8.225" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                    <div className="ml-3">
-                      <h4 className="font-medium text-gray-900 dark:text-gray-100">
-                        {loggedUserDetails?.OnBoardUserAttributes?.fitnessGoals}
-                      </h4>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">Target: {loggedUserDetails?.OnBoardUserAttributes?.fitnessGoals}</p>
-                    </div>
-                  </div>
-
-                  <Progress value={45} className="h-2" />
-                  <div className="flex justify-between mt-1">
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Start: 77.5kg</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Current: 72.5kg</span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Goal: {"72"}kg</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
+              </div>
+              <div className="rt-body">
+                <div>Weight<b>{current?current+" kg":"—"}</b></div>
+                <div>Height<b>{(body?.height||bio?.height)?(body?.height||bio?.height)+" cm":"—"}</b></div>
+                <div>Body fat<b>{latest?.BodyFat!=null?latest.BodyFat+"%":"—"}</b></div>
+              </div>
+            </section>
+            <section className="rt-card">
+              <div className="rt-row"><h2>Fitness goal</h2><button className="rt-link" onClick={()=>setShowGoalDialog(true)}>Edit goal</button></div>
+              <p>{goalWeight?({"weight-loss":"Weight loss","muscle-gain":"Muscle gain",maintenance:"Maintenance"})[goalType]:bio?.fitnessGoals||"No goal recorded"}</p>
+              {pct!=null&&<progress aria-label="Progress toward weight goal" max={100} value={pct}/>}
+              <div className="rt-row"><span>Start {start?start+" kg":"—"}</span><b>{pct!=null?pct+"%":""}</b><span>Goal {target?target+" kg":"—"}</span></div>
+              {!!goalWeight&&<small>Personal preview for this session</small>}
+            </section>
+            <section className="rt-card">
+              <div className="rt-row"><h2>{loggedUserDetails.PlanName||"No plan assigned"}</h2>
+                {end?.isValid()&&<b>{end.isBefore(moment(),"day")?"Ended":"Ends"} {end.format("D MMM YYYY")}</b>}</div>
+              <p>{loggedUserDetails.PlanDescription}</p>
+              <div className="rt-row"><span>{loggedUserDetails.Price!=null?"€"+loggedUserDetails.Price:""} {loggedUserDetails.BillingCycle}</span>
+                <button className="rt-link" onClick={()=>setActiveTab("coach")}>View coach</button>
+              </div>
+            </section>
             {/* Contact Info */}
             <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
               <CardHeader className="px-5 py-4 border-b border-gray-100 dark:border-gray-800">
@@ -329,7 +259,7 @@ export default function ProfilePage() {
                   <Mail className="h-5 w-5 text-gray-400 mr-3" />
                   <div>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Email</p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{loggedUserDetails?.EmailID || "user@example.com"}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{loggedUserDetails?.EmailID || "—"}</p>
                   </div>
                 </div>
 
@@ -337,177 +267,27 @@ export default function ProfilePage() {
                   <Phone className="h-5 w-5 text-gray-400 mr-3" />
                   <div>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Phone</p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{loggedUserDetails?.Mobile || "+1 (555) 123-4567"}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{loggedUserDetails?.Mobile || "—"}</p>
                   </div>
                 </div>
               </div>
             </Card>
 
-            {/* Subscription Info */}
-            <Card className="shadow-xl border-0 bg-gradient-to-br from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 rounded-2xl overflow-hidden">
-              <CardHeader className="px-6 py-5 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-b border-gray-200/50 dark:border-gray-700/50">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg font-bold bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400 bg-clip-text text-transparent">
-                    Subscription Plan
-                  </CardTitle>
-                  <div className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 rounded-full">
-                    <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wide">
-                      Active
-                    </span>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <div className="p-6 space-y-6">
-                {/* Plan Name */}
-                <div className="flex items-start space-x-4 p-4 bg-white dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all duration-200">
-                  <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center shadow-md">
-                    <Wallet2Icon className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Current Plan</p>
-                    <p className="text-lg font-bold text-gray-900 dark:text-white truncate">
-                      {loggedUserDetails?.PlanName || "No Active Plan"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Plan Description */}
-                <div className="flex items-start space-x-4 p-4 bg-white dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-all duration-200">
-                  <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-600 rounded-lg flex items-center justify-center shadow-md">
-                    <HandCoins className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Plan Features</p>
-                    <p className="text-sm font-medium text-gray-900 dark:text-white leading-relaxed">
-                      {loggedUserDetails?.PlanDescription || "No description available"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Pricing */}
-                <div className="flex items-start space-x-4 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border border-blue-100 dark:border-blue-800/50 shadow-sm">
-                  <div className="flex-shrink-0 w-10 h-10 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg flex items-center justify-center shadow-md">
-                    <EuroIcon className="h-5 w-5 text-white" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Pricing</p>
-                    <div className="flex items-baseline space-x-2">
-                      <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                        {loggedUserDetails?.Price ? `€${loggedUserDetails.Price}` : "€---"}
-                      </p>
-                      <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                        / {loggedUserDetails?.BillingCycle || "---"}
-                      </p>
-                    </div>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">
-                      Next billing: {loggedUserDetails?.EndDate ?
-                        new Date(loggedUserDetails.EndDate).toLocaleDateString('en-US', {
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric'
-                        }) : "---"
-                      }
-                    </p>
-                  </div>
-                </div>
-
-                {/* Action Button */}
-                <button
-                  className="w-full py-3 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
-                  onClick={() => {
-                    toast.error("Contact your coach", {
-                      position: 'bottom-center',
-                      duration: 4000,
-                      style: {
-                        marginBottom: '70px',
-                        background: '#ef4444',
-                        color: 'white',
-                        padding: '12px 20px',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: '500',
-                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                      },
-                    })
-                  }}
-                >
-                  Manage Subscription
-                </button>
+            </>}
+            <section className="rt-card">
+              <h2>Settings</h2>
+              <div className="rt-links">
+                <button onClick={()=>navigate(RENDER_URL.STUDENT_HABITS)}>My habits</button>
+                <button onClick={()=>navigate(RENDER_URL.STUDENT_SUPPLEMENTS)}>Supplements</button>
+                <button onClick={()=>navigate(RENDER_URL.STUDENT_NOTIFICATIONS)}>Notifications</button>
+                <button onClick={()=>setThemeSettingsOpen(true)}>Theme & appearance</button>
+                <button onClick={()=>navigate(RENDER_URL.STUDENT_ONBOARD)}>Intake form</button>
+                <button disabled={logoutMutation.isPending} onClick={handleLogout}>{logoutMutation.isPending?"Logging out…":"Log out"}</button>
               </div>
-            </Card>
-
-
-            {/* Settings Shortcuts */}
-            <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
-              <CardHeader className="px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-                <CardTitle className="text-base font-medium text-gray-800 dark:text-gray-200">Settings</CardTitle>
-              </CardHeader>
-
-              <div className="divide-y divide-gray-100">
-                <SettingsLink
-                  icon={
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M10 5C10 4.46957 10.2107 3.96086 10.5858 3.58579C10.9609 3.21071 11.4696 3 12 3C12.5304 3 13.0391 3.21071 13.4142 3.58579C13.7893 3.96086 14 4.46957 14 5M14 5C14 5.53043 13.7893 6.03914 13.4142 6.41421C13.0391 6.78929 12.5304 7 12 7C11.4696 7 10.9609 6.78929 10.5858 6.41421C10.2107 6.03914 10 5.53043 10 5M14 5H18C19.1046 5 20 5.89543 20 7V19C20 20.1046 19.1046 21 18 21H6C4.89543 21 4 20.1046 4 19V7C4 5.89543 4.89543 5 6 5H10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M8 11H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M8 15H16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  }
-                  label="Notifications"
-                />
-
-                <SettingsLink
-                  icon={
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M12 15V17M6 21H18C19.1046 21 20 20.1046 20 19V13C20 11.8954 19.1046 11 18 11H6C4.89543 11 4 11.8954 4 13V19C4 20.1046 4.89543 21 6 21ZM16 11V7C16 4.79086 14.2091 3 12 3C9.79086 3 8 4.79086 8 7V11H16Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  }
-                  label="Privacy & Security"
-                />
-
-                <SettingsLink
-                  icon={
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M8 18H21M8 6H21M3 12H21M3 6L5 8L3 10M3 18L5 16L3 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  }
-                  label="Linked Apps"
-                />
-
-                <button
-                  onClick={() => setThemeSettingsOpen(true)}
-                  className="flex items-center justify-between w-full px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-800"
-                >
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mr-3">
-                      <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </div>
-                    <span className="font-medium text-sm text-gray-700 dark:text-gray-300">Theme & Appearance</span>
-                  </div>
-                  <svg className="h-5 w-5 text-gray-400" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M9 18L15 12L9 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </button>
-
-                <div className="p-5 flex flex-col">
-                  <Button
-                    variant="outline"
-                    className="w-full text-gray-700 dark:text-gray-300"
-                    onClick={handleLogout}
-                    disabled={logoutMutation.isPending}
-                  >
-                    {logoutMutation.isPending ? "Logging out..." : "Logout"}
-                  </Button>
-                </div>
-              </div>
-            </Card>
+            </section>
           </TabsContent>
-
-
           {/* Coach portfolio */}
-          {<TabsContent value="coach" className="mt-0 p-0" style={{ height: "calc(100vh - 130px)" }}>
+          {<TabsContent value="coach" className="mt-0 p-0" style={{ height: "calc(100dvh - 235px)" }}>
               <iframe
                 src="https://portfolio.fitwithpk.com/"
                 className="w-full h-full border-0"
@@ -715,6 +495,7 @@ export default function ProfilePage() {
             </TabsContent>
           }
         </Tabs>
+</div>
       </main>
 
       <MobileNav />
@@ -726,7 +507,7 @@ export default function ProfilePage() {
       <FitnessGoalDialog
         open={showGoalDialog}
         onOpenChange={setShowGoalDialog}
-        goalWeight={goalWeight}
+        goalWeight={goalWeight||String(target??"")}
         setGoalWeight={setGoalWeight}
         goalType={goalType}
         setGoalType={setGoalType}
@@ -734,7 +515,7 @@ export default function ProfilePage() {
 
       {/* Testimonial Form Dialog */}
       <Dialog open={showTestimonialForm} onOpenChange={setShowTestimonialForm}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="rt-dialog sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>Share Your Experience</DialogTitle>
             <DialogDescription>
@@ -1074,11 +855,11 @@ export function FitnessGoalDialog({ open, onOpenChange, goalWeight, setGoalWeigh
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="rt-dialog sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Update Fitness Goal</DialogTitle>
           <DialogDescription>
-            Set your fitness goal and target weight to help us personalize your experience.
+            Preview a target for this session. Your saved coaching plan stays unchanged.
           </DialogDescription>
         </DialogHeader>
 
@@ -1147,7 +928,7 @@ export function FitnessGoalDialog({ open, onOpenChange, goalWeight, setGoalWeigh
           >
             Cancel
           </Button>
-          <Button
+          <Button disabled={!(Number(localGoalWeight)>0)||!Number.isFinite(Number(localGoalWeight))}
             onClick={() => {
               // Update the parent state with local values
               setGoalWeight(localGoalWeight);
@@ -1155,7 +936,7 @@ export function FitnessGoalDialog({ open, onOpenChange, goalWeight, setGoalWeigh
 
               // Show success message
               toast({
-                title: "Fitness goal updated!",
+                title: "Goal preview updated for this session",
                 description: `Target: ${localGoalWeight}kg, Type: ${localGoalType === "weight-loss" ? "Weight Loss" : localGoalType === "muscle-gain" ? "Muscle Gain" : "Maintenance"}`,
               });
 
@@ -1163,7 +944,7 @@ export function FitnessGoalDialog({ open, onOpenChange, goalWeight, setGoalWeigh
               onOpenChange(false);
             }}
           >
-            Save Changes
+            Preview goal
           </Button>
         </DialogFooter>
       </DialogContent>

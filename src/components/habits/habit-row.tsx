@@ -1,10 +1,16 @@
 import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
+import { Check, ChevronDown, Flame, Minus, Plus, Sparkles, X, Zap } from "lucide-react";
 import { habitColor, IHabitForDay } from "../../interface/IHabit";
+import { HabitTrack } from "./habit-rewards";
+import { HabitProgress } from "../../interface/IHabit";
 import { HabitIcon } from "./habit-icon";
 
 interface HabitRowProps {
+  expanded?: boolean;
+  onExpand?: () => void;
+  progress?: HabitProgress;
+  day?: string;
   habit: IHabitForDay;
   onToggle?: (h: IHabitForDay) => void;
   onStep?: (h: IHabitForDay, delta: number) => void;
@@ -14,7 +20,7 @@ interface HabitRowProps {
 }
 
 /** One habit line. Shared by the home card and the day sheet. */
-export function HabitRow({ habit: h, onToggle, onStep, busy = false, readOnly = false }: HabitRowProps) {
+export function HabitRow({ habit: h, expanded, onExpand, progress, day, onToggle, onStep, busy = false, readOnly = false }: HabitRowProps) {
   const reduce = useReducedMotion();
   const c = habitColor(h.ColorKey);
   const done = h.IsCompleted === 1;
@@ -22,11 +28,8 @@ export function HabitRow({ habit: h, onToggle, onStep, busy = false, readOnly = 
   const counted = h.TargetCount > 1 && !h.LinkedMetric;
 
   return (
-    <li
-      className={`flex items-center gap-3 border-b border-gray-100 py-2.5 last:border-none dark:border-gray-800 ${
-        done ? "opacity-60" : ""
-      }`}
-    >
+    <li className="border-b border-slate-100 last:border-none dark:border-slate-800">
+      <div className="flex items-center gap-2 py-3">
       {readOnly ? (
         <div
           aria-hidden
@@ -56,16 +59,35 @@ export function HabitRow({ habit: h, onToggle, onStep, busy = false, readOnly = 
         </motion.button>
       )}
 
+      {progress ? (
+        <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={!!expanded}
+          aria-label={h.Name + " details"} onClick={onExpand}>
+          <span className="flex items-center gap-1.5 font-semibold text-sm text-slate-900 dark:text-slate-100">
+            <span className={expanded ? "break-words min-w-0" : "truncate"}>{h.Name}</span>
+            {h.LinkedMetric && <Zap size={13} className="shrink-0 text-blue-500" />}
+            <ChevronDown size={15} className={`shrink-0 text-slate-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+          </span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="inline-flex items-center gap-0.5 font-semibold">
+              <Flame className="text-orange-500" size={14} />{progress.current} streak
+            </span>
+            {h.TargetCount > 1 && <span>{h.CompletedCount}/{h.TargetCount} {h.Unit}</span>}
+            {progress.next && <span className="font-medium text-teal-700 dark:text-teal-300">
+              {progress.next.count - progress.current} to {progress.next.name}
+            </span>}
+          </span>
+        </button>
+      ) : (
       <div className="min-w-0 flex-1">
         <p
           className={`flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white ${
-            done ? "line-through" : ""
+            done && !progress ? "line-through" : ""
           }`}
         >
           <span className={c.text}>
             <HabitIcon name={h.Icon} className="h-4 w-4" />
           </span>
-          <span className="truncate">{h.Name}</span>
+          <span className="break-words min-w-0">{h.Name}</span>
           {!!h.LinkedMetric && (
             <span
               title={`Auto-completes from your ${h.LinkedMetric.toLowerCase()} tracker`}
@@ -82,6 +104,7 @@ export function HabitRow({ habit: h, onToggle, onStep, busy = false, readOnly = 
         )}
       </div>
 
+      )}
       {!readOnly && counted && (
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -106,6 +129,17 @@ export function HabitRow({ habit: h, onToggle, onStep, busy = false, readOnly = 
       )}
 
       {!readOnly && done && !counted && <Sparkles className="h-4 w-4 shrink-0 text-amber-400" />}
+      </div>
+      {expanded && progress && day && (
+        <div className="mb-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800 [--soft:#e2e8f0] [--line:#cbd5e1] [--muted:#475569] dark:[--soft:#334155] dark:[--line:#475569] dark:[--muted:#cbd5e1]">
+          <HabitTrack p={progress} day={day} done={done} />
+          <details className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-300">
+            <summary className="cursor-pointer">Last 7 scheduled days · How freezes work</summary>
+            Every 7 completions earn a freeze. A shield marks a missed day that was protected.
+            Rest days are skipped. Freezes only protect this habit.
+          </details>
+        </div>
+      )}
     </li>
   );
 }

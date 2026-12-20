@@ -236,6 +236,7 @@ export default function ClientManagementScreen() {
             <td>
               <DropdownMenu><DropdownMenuTrigger disabled={update.isPending} aria-label={"Actions for "+r.name}><MoreHorizontal size={20}/></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={()=>go(r,routes.ADMIN_CLIENT_HEALTH)}>Health overview</DropdownMenuItem>
                   <DropdownMenuItem onSelect={()=>go(r,routes.ADMIN_CLIENT_PROFILE)}>View full profile</DropdownMenuItem>
                   <DropdownMenuItem onSelect={()=>open(r,"chat")}>Send message</DropdownMenuItem>
                   <DropdownMenuItem onSelect={()=>open(r,"edit")}>Edit client</DropdownMenuItem>
@@ -280,6 +281,7 @@ export default function ClientManagementScreen() {
               <button onClick={()=>setMode("chat")}><MessageCircle/>Message</button>
             </div>
             {!row.active&&<p>Meals, workouts and updates require an active client.</p>}
+            <button className="w-full rounded-xl border py-3 font-semibold" onClick={()=>go(row,routes.ADMIN_CLIENT_HEALTH)}>Health overview</button>
             <button className="rs-primary" onClick={()=>go(row,routes.ADMIN_CLIENT_PROFILE)}>View full profile</button>
           </>}
       </DialogContent>

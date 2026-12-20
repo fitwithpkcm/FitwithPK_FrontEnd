@@ -11,7 +11,7 @@ import { AreaChart, Area, YAxis, ResponsiveContainer } from "recharts";
 import { formatDate, calculatePercentage } from "../../lib/utils";
 import { Link, useLocation } from "wouter";
 import { MobileNav } from "../../components/layout/mobile-nav";
-import { HabitTodayCard } from "../../components/habits/habit-today-card";
+import { HabitTodayCard, habitToday } from "../../components/habits/habit-today-card";
 import { getMyHabitsForDay } from "../../services/HabitService";
 import { IHabitDayResponse } from "../../interface/IHabit";
 import { Progress } from "../../components/ui/progress";
@@ -598,9 +598,9 @@ export default function HomePage() {
   {/* Streak + motivational helpers */}
   // Same query key as HabitTodayCard, so React Query shares one fetch between them.
   const { data: habitDay } = useQuery<IHabitDayResponse>({
-    queryKey: ["my-habits-today", moment().format("DD-MM-YYYY")],
+    queryKey: ["my-habits-today", habitToday()],
     queryFn: () =>
-      getMyHabitsForDay({ Day: moment().format("DD-MM-YYYY") }).then(res => res.data.data),
+      getMyHabitsForDay({ Day: habitToday() }).then(res => res.data.data),
   });
   const habitStreak = habitDay?.Stats?.CurrentStreak ?? 0;
   const hasHabits = (habitDay?.Habits?.length ?? 0) > 0;
@@ -758,6 +758,7 @@ export default function HomePage() {
           </button>
         </div>
         <div className="pk-check"><CheckinSummaryCard /></div>
+        <HabitTodayCard />
 
         {resumeWorkout && (
           <Link href={`${RENDER_URL.STUDENT_WORKOUT}?resume=${resumeWorkout.IdWorkout}`}>
@@ -808,7 +809,6 @@ export default function HomePage() {
             </CardContent>
           </Card>
         )}
-        <HabitTodayCard />
 
         {/* ── Today's Supplements ── */}
         {supplements.length > 0 && (

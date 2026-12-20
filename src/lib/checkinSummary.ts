@@ -1,3 +1,4 @@
+import { missing } from "./dailyInsights";
 // Pure calculation logic behind the client dashboard's "Your check-ins"
 // summary (missing daily check-ins + weekly-due reminder). Kept separate from
 // the component/hook so the counting rules are easy to unit-reason-about and
@@ -39,19 +40,8 @@ export interface WeeklyCheckinSummary {
 // surfacing months of unrecoverable gaps.
 const MAX_LOOKBACK_DAYS = 30;
 
-/** Every field the admin's own "complete" check requires — see
- * lib/dailyUpdateStatus.ts. Duplicated (not imported) because that helper's
- * signature is admin-shaped (IUpdatesForUser + an explicit reviewDate to
- * match against); this just needs "does this row have everything filled". */
 export function isRowComplete(row: IDailyStats): boolean {
-  return (
-    row.Steps != null &&
-    row.Water != null &&
-    row.Diet_Follow != null &&
-    (row.WorkOut_Follow != null || row.WorkOut != null) &&
-    row.Weight != null &&
-    row.Sleep != null
-  );
+  return missing(row).length === 0;
 }
 
 export function trackerWeek(rows: IDailyStats[], selected: Date, today = new Date()) {

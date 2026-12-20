@@ -36,25 +36,25 @@ function openDB(): Promise<IDBDatabase> {
 
 // ── Pending navigation (written by SW, consumed once by app) ─────────────────
 
-export async function idbSetPendingNav(url: string): Promise<void> {
+export async function idbSetPendingNav(url: string, key = "url"): Promise<void> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(NAV_STORE, 'readwrite');
-    tx.objectStore(NAV_STORE).put(url, 'url');
+    tx.objectStore(NAV_STORE).put(url, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
 }
 
-export async function idbConsumePendingNav(): Promise<string | null> {
+export async function idbConsumePendingNav(key = "url"): Promise<string | null> {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(NAV_STORE, 'readwrite');
     const store = tx.objectStore(NAV_STORE);
-    const getReq = store.get('url');
+    const getReq = store.get(key);
     getReq.onsuccess = () => {
       const url = getReq.result ?? null;
-      if (url) store.delete('url');
+      if (url) store.delete(key);
       resolve(url);
     };
     getReq.onerror = () => reject(getReq.error);

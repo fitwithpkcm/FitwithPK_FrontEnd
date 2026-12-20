@@ -1,0 +1,36 @@
+.health-stack { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); font-variant-numeric:tabular-nums }
+.health-box,.health-energy { border-radius:20px; padding:clamp(16px,3vw,24px); background:var(--paper); border:1px solid var(--line); min-width:0 }
+.health-box summary,.health-stack h2 { display:flex; align-items:center; gap:9px; font-size:16px; font-weight:700; line-height:1.35 }
+.health-box summary { cursor:pointer }
+.health-box svg { color:var(--accent); flex-shrink:0 }
+.health-stack p { color:var(--muted); font-size:13px; line-height:1.55; margin:10px 0 0 }
+.health-inputs,.health-cards,.health-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.health-inputs,.health-energy label { margin-top:16px }
+.health-stack label { display:flex; flex-direction:column; justify-content:space-between; gap:6px; font-size:12px; font-weight:600 }
+.health-stack input,.health-stack select { width:100%; min-width:0; border-radius:11px; background:var(--soft); border:1px solid var(--line); padding:10px; font-size:16px; color:var(--ink); font-weight:500; text-overflow:ellipsis }
+.health-stack :focus-visible { outline:3px solid #14b8a6; outline-offset:2px }
+.health-energy { background:radial-gradient(ellipse at 98% 0%,#176554,transparent 65%),#102f33; color:white; border:0 }
+.health-energy svg,.health-energy .health-pair>div:nth-child(2) strong { color:#c1fa63 }
+.health-energy p { color:#c5dedb }
+.health-energy select { background:#173f42; color:white; border-color:#50746e; font-size:14px }
+.health-pair { margin-top:16px }
+.health-pair span { display:block; font-size:13px; font-weight:500 }
+.health-stack strong { display:inline-block; font-size:30px; letter-spacing:-.04em; font-weight:700; line-height:1.15; margin-top:10px }
+.health-energy strong { font-size:clamp(28px,5vw,40px); margin-right:4px }
+.health-pair>div { font-size:12px }
+.health-track,.health-scale { position:relative; margin:16px 0 8px; height:9px; background:var(--line); border-radius:10px }
+.health-track i { display:block; height:100%; background:#1cb097; border-radius:inherit }
+.health-energy .health-track { background:#c1fa63 }
+.health-energy .health-track i { background:#48c9b2 }
+.health-scale { background:linear-gradient(to right,#83b8e3 28.33%,#34bb96 28.33% 50%,#eac165 50% 66.67%,#e79077 66.67%) }
+.health-scale i { position:absolute; top:-5px; width:8px; height:19px; border:2px solid white; background:#123437; border-radius:8px; transform:translateX(-50%); box-shadow:0 1px 5px #0004 }
+.health-result { display:flex; align-items:center; gap:16px; border-radius:14px; background:var(--soft); margin-top:16px; padding:14px; font-size:13px }
+.health-result button { border-radius:12px; background:#086354; color:white; padding:12px 18px; font-weight:600; width:100% }
+.health-ring,.health-ring b { display:grid; place-items:center; border-radius:50% }
+.health-ring { width:92px; height:92px; flex:none }
+.health-ring b { background:var(--paper); width:74px; height:74px; font-size:17px }
+.health-bars { display:flex; gap:8px; overflow-x:auto; margin-top:18px }
+.health-bars div { flex:1; min-width:44px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px; font-size:11px }
+.health-bars i { width:65%; max-width:48px; background:#30af99; border-radius:6px 6px 0 0 }
+@media(min-width:680px){.health-inputs { grid-template-columns:repeat(3,minmax(0,1fr)) }}
+@media(max-width:679px){.health-cards { grid-template-columns:minmax(0,1fr) }.health-inputs.clinical { grid-template-columns:1fr }.health-energy strong { display:block }.health-result{flex-wrap:wrap}}

@@ -155,7 +155,23 @@ export interface IHabitBadge {
 }
 
 /** Response from getMyHabitsForDay and toggleHabitLog. */
+export type HabitMedal = { count: number; name: string };
+export interface HabitProgress {
+  IdAssignment: number;
+  Name: string;
+  current: number;
+  best: number;
+  freezes: number;
+  total: number;
+  protectedOn: string;
+  recent: string[];
+  missed: boolean;
+  earned: HabitMedal[];
+  next: HabitMedal | null;
+}
+
 export interface IHabitDayResponse {
+  Progress?: HabitProgress[];
   Day: string;
   Habits: IHabitForDay[];
   Summary: IHabitDaySummary | null;

@@ -1,6 +1,7 @@
 // "Your check-ins" — the compact, actionable summary at the top of the
 // client dashboard. See lib/checkinSummary.ts for the counting rules and
 // hooks/use-checkin-summary.ts for how the data behind it is fetched.
+import { labels, missing } from "../../lib/dailyInsights";
 import React, { useState } from "react";
 import { useLocation } from "wouter";
 import { CheckCircle2, CalendarClock, ChevronRight } from "lucide-react";
@@ -42,6 +43,7 @@ export default function CheckinSummaryCard() {
   // banner once everything's actually done (req: "no pending warning ... appears").
   if (isLoading || isError || !isReady || !daily || !weekly || allCaughtUp) return null;
 
+  const remaining = missing(daily.todayRecord ?? undefined);
   const goToToday = () => navigate(updatesUrl({ date: daily.todayStr, tab: "daily" }));
   const goToWeekly = () => navigate(updatesUrl({ tab: "weekly" }));
   const goToDay = (day: string) => { setReviewOpen(false); navigate(updatesUrl({ date: day, tab: "daily" })); };
@@ -58,7 +60,8 @@ export default function CheckinSummaryCard() {
             ) : (
               <span className="h-1.5 w-1.5 rounded-full bg-blue-500 shrink-0" />
             )}
-            {daily.todayComplete ? "Today's check-in is complete." : "Today's check-in is ready."}
+            {daily.todayComplete ? "Today's check-in is complete." : remaining.length === 6 ? "Today's check-in is ready." :
+              "Still to add · " + remaining.map(f => labels[f]).join(", ")}
           </p>
 
           {daily.missingDays.length > 0 && (

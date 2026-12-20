@@ -48,6 +48,7 @@ export function HabitDaySheet({ day, onClose }: HabitDaySheetProps) {
       queryClient.setQueryData(["my-habits-day", day], payload);
       // Editing any day moves the streak, the heatmap and today's card.
       queryClient.invalidateQueries({ queryKey: ["my-habits-today"] });
+      queryClient.invalidateQueries({ queryKey: ["my-habit-badges"] });
       queryClient.invalidateQueries({ queryKey: ["my-habit-history"] });
       queryClient.invalidateQueries({ queryKey: ["my-habit-stats"] });
 

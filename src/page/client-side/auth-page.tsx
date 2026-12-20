@@ -64,6 +64,8 @@ const emptyProfile: OnboardProfile = {
 
 const SIGNUP_STEPS = ["Account", "Basic Info", "Diet", "Lifestyle", "Medical", "Goals"] as const;
 
+const localPreview = import.meta.env.DEV && import.meta.env.MODE === "local-preview";
+
 export default function AuthPage() {
   const [, setLocation] = useLocation();
   const [activeTab, setActiveTab] = useState<"login" | "signup">("login");
@@ -123,7 +125,8 @@ export default function AuthPage() {
     e.preventDefault();
     setError("");
     loginMutation.mutate(
-      { EmailID: loginEmail, Password: loginPassword, LoginType: "normal" },
+      { EmailID: localPreview && /^(pk|pkcoach)$/i.test(loginEmail.trim())
+          ? loginEmail.trim().toLowerCase() + "@preview.local" : loginEmail, Password: loginPassword, LoginType: "normal" },
       {
         onSuccess: (userData) => {
           if (userData.info.IsAdmin === 1) setLocation(RENDER_URL.ADMIN_DASHBOARD);
@@ -379,14 +382,14 @@ export default function AuthPage() {
               ) : (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label htmlFor="login-email" className={labelClass}>Email</label>
+                  <label htmlFor="login-email" className={labelClass}>{localPreview ? "Username or email" : "Email"}</label>
                   <input
                     id="login-email"
-                    type="email"
+                    type={localPreview ? "text" : "email"}
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     className={inputClass}
-                    placeholder="you@example.com"
+                    placeholder={localPreview ? "Username or email" : "you@example.com"}
                     required
                   />
                 </div>

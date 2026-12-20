@@ -59,3 +59,10 @@ export const getMyHabitBadges = () =>
 
 export const markBadgesSeen = (BadgeKeys: string[]) =>
   httpCall({ method: "post", url: API_URL.MARK_BADGES_SEEN, data: { BadgeKeys } });
+
+export type HabitPreferences = { Enabled: number; QuietStart: string; QuietEnd: string };
+export const habitAlerts = async (data: HabitPreferences | { IdAssignment: number; Day: string } | {} = {}) => {
+  const res = await httpCall({ method: "post", url: "/habit/alerts", data });
+  if (!res.data.success) throw new Error(res.data.message);
+  return res.data.data;
+};

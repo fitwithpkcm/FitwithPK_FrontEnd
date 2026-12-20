@@ -66,10 +66,15 @@ onBackgroundMessage(messaging, async (payload) => {
   // Increment badge on every incoming background notification
   setBadge(badgeCount + 1);
 
+  const actions = d.habitId ? [
+    ...(d.manual === "1" ? [{ action: "done", title: "Done" }] : []),
+    { action: "snooze", title: "Snooze 30 min" },
+  ] : [];
   const show = self.registration.showNotification(title, {
     body,
     icon,
     badge,
+    ...(actions.length ? { actions, tag: "habit-" + d.habitId } : {}),
     silent: await deviceSilentMode().catch(() => false),
     data: { ...d, notifId: notif.id },
   });
@@ -94,13 +99,21 @@ self.addEventListener('notificationclick', (event: any) => {
   // even if a SW auto-update causes a page reload that would otherwise reset the URL.
   const absoluteUrl = new URL(url, self.location.origin).href;
 
+  const d = event.notification.data;
+  const action = d?.habitId && ["done", "snooze"].includes(event.action)
+    ? idbSetPendingNav(JSON.stringify({ action: event.action, day: d.habitDay, id: Number(d.habitId) }), "habit-action")
+    : Promise.resolve();
   event.waitUntil(
-    idbSetPendingNav(url).catch(() => {}).then(() =>
+    Promise.all([action, idbSetPendingNav(url)]).catch(() => {}).then(() =>
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
         const appClient = clients.find(c => c.url.startsWith(self.location.origin)) as any;
 
         if (appClient) {
           appClient.postMessage({ type: 'RELOAD_NOTIFICATIONS' });
+          if (d?.habitId) {
+            appClient.postMessage({ type: "NAVIGATE", url: "/student-habits" });
+            appClient.postMessage({ type: "HABIT_ACTION" });
+          }
           return appClient.focus();
         }
         return self.clients.openWindow(absoluteUrl);

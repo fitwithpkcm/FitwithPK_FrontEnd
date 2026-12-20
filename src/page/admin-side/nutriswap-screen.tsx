@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Plus, Check, X, FileText, Save, Edit, Trash, ArrowLeft, ImageIcon, Minus, CircleX, XIcon, Search } from "lucide-react";
+import { Plus, X, Save, ImageIcon, Search } from "lucide-react";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { AdminPageHeader } from "../../components/layout/page-header";
 import { Button } from "../../components/ui/button";
@@ -74,6 +74,7 @@ export default function NutriSwapScreen() {
     const [editMode, setEditMode] = useState<boolean>(false);
     const [editingItemId, setEditingItemId] = useState<number | null>(null);
 
+    const [activeTab, setActiveTab] = useState<typeof category>("protein");
     const [addNewFoodUI, setAddNewFoodUI] = useState<boolean>(false);
 
     // Open Food Facts autofill (branded/packaged products)
@@ -93,6 +94,7 @@ export default function NutriSwapScreen() {
         mutationFn: nutriInsert,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["foodcatergory_list"] });
+            setActiveTab(category);
             resetForm();
             setAddNewFoodUI(false);
             alert("Food item saved successfully!");
@@ -107,6 +109,7 @@ export default function NutriSwapScreen() {
         mutationFn: nutriUpdate,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["foodcatergory_list"] });
+            setActiveTab(category);
             handleCancelEdit();
             setAddNewFoodUI(false);
             alert("Food item updated successfully!");
@@ -224,6 +227,8 @@ export default function NutriSwapScreen() {
 
     // Reset form fields
     const resetForm = () => {
+        setOffQuery("");
+        setOffOpen(false);
         setFoodName("");
         setCalories("");
         setProtein("");
@@ -246,6 +251,7 @@ export default function NutriSwapScreen() {
 
     // Cancel editing
     const handleCancelEdit = () => {
+        setAddNewFoodUI(false);
         setEditMode(false);
         setEditingItemId(null);
         resetForm();
@@ -309,26 +315,21 @@ export default function NutriSwapScreen() {
             {/* Header */}
             <AdminPageHeader title="NutriSwap" subtitle="Manage food alternatives" />
 
-            <div className="p-4">
-                <Button
-                    onClick={() => setAddNewFoodUI(!addNewFoodUI)}
-                    className="fixed bottom-20 right-5 w-14 h-14 rounded-full shadow-lg flex items-center justify-center to-primary-600 hover:from-rose-600 hover:to-primary-700 text-white transition-all dark:shadow-lg dark:shadow-rose-500/20 border-2 border-white dark:border-gray-800"
-                >
-                    {!addNewFoodUI ? (
-                        <Plus className="h-6 w-6 text-white" />
-                    ) : (
-                        <XIcon className="h-6 w-6 text-white" />
-                    )}
-                </Button>
-                <p className="mb-4 text-sm text-gray-600">Manage food items with their nutritional profiles</p>
-
-                <div className="space-y-6">
-                    {/* Food Entry Form */}
-                    {addNewFoodUI && <div className="p-4 bg-blue-50 rounded-lg">
-                        <h2 className="font-medium mb-3">
-                            {editMode ? `Edit ${foodName}` : "Add New Food Item"}
-                        </h2>
-
+            <main className="mx-auto max-w-7xl px-3 pt-5 pb-28 sm:px-6">
+                <div className="mb-5 flex items-center justify-between gap-2">
+                    <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Food library</h2>
+                    <Button className="rounded-xl bg-rose-600 text-white hover:bg-rose-700"
+                        onClick={() => { setFoodCatergory(activeTab); setAddNewFoodUI(true); }}>
+                        <Plus size={18} className="mr-1" /> Add food
+                    </Button>
+                </div>
+                <Dialog open={addNewFoodUI} onOpenChange={open => { if (!open) handleCancelEdit(); }}>
+                    <DialogContent className="w-[95vw] max-w-2xl max-h-[92dvh] rounded-2xl bg-card p-0 gap-0 grid-rows-[auto_minmax(0,1fr)_auto]">
+                        <DialogHeader className="border-b px-5 py-4 text-left">
+                            <DialogTitle>{editMode ? "Edit food" : "Add food"}</DialogTitle>
+                            <DialogDescription>Enter nutrition values per 100 g.</DialogDescription>
+                        </DialogHeader>
+                        <div className="min-w-0 overflow-y-auto p-4 sm:p-6 [&_input]:min-w-0 [&_input]:bg-background [&_select]:bg-background [&_textarea]:bg-background">
                         <div className="mb-4">
                             <label className="block text-sm font-medium mb-1">Autofill from Open Food Facts</label>
                             <div className="flex gap-2">
@@ -347,7 +348,7 @@ export default function NutriSwapScreen() {
                                 />
                                 <button
                                     type="button"
-                                    className="px-3 py-2 bg-primary-600 text-white rounded-md text-sm flex items-center gap-1 disabled:opacity-50 flex-shrink-0"
+                                    className="px-3 py-2 bg-rose-600 text-white rounded-md text-sm flex items-center gap-1 disabled:opacity-50 flex-shrink-0"
                                     onClick={handleOffSearch}
                                     disabled={offSearching || !offQuery.trim()}
                                 >
@@ -368,9 +369,9 @@ export default function NutriSwapScreen() {
                                             >
                                                 <span className="min-w-0">
                                                     <span className="block text-sm text-gray-800 truncate">{product.product_name || "(unnamed product)"}</span>
-                                                    <span className="block text-[11px] text-gray-400 truncate">{product.brands || "Unknown brand"}</span>
+                                                    <span className="block text-xs text-muted-foreground truncate">{product.brands || "Unknown brand"}</span>
                                                 </span>
-                                                <span className="text-[11px] text-gray-400 flex-shrink-0">{macros.calories} kcal /100g</span>
+                                                <span className="text-xs text-muted-foreground flex-shrink-0">{macros.calories} kcal /100g</span>
                                             </button>
                                         );
                                     })}
@@ -379,7 +380,7 @@ export default function NutriSwapScreen() {
                             {offOpen && offResults.length === 0 && !offSearching && (
                                 <p className="text-xs text-gray-400 mt-1">No Open Food Facts matches found.</p>
                             )}
-                            <p className="text-[11px] text-gray-400 mt-1">
+                            <p className="text-xs text-muted-foreground mt-1">
                                 Best for branded/packaged products — values come from the product's own nutrition label data, already per 100g.
                             </p>
                         </div>
@@ -410,23 +411,8 @@ export default function NutriSwapScreen() {
                                 />
                             </div>
 
-                            <div className="flex gap-2 items-center">
-                                <div className="flex-grow">
-                                    <label className="block text-sm font-medium mb-1">Nutrition values per</label>
-                                    <input
-                                        type="number"
-                                        className="w-full px-3 py-2 border rounded-md"
-                                        placeholder="100"
-                                        value="100" readOnly aria-label="Nutrition basis in grams"
-                                    />
-                                </div>
-                                <div className="w-10 pt-6 text-center">
-                                    <span>g</span>
-                                </div>
-                            </div>
                         </div>
-
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
                             <div>
                                 <label className="block text-sm font-medium mb-1">Calories</label>
                                 <input
@@ -530,7 +516,7 @@ export default function NutriSwapScreen() {
                                     placeholder="Enter a benefit (e.g., Plant-based, Low fat)"
                                     value={benefitsInput}
                                     onChange={(e) => setBenefitsInput(e.target.value)}
-                                    onKeyPress={(e) => {
+                                    onKeyDown={(e) => {
                                         if (e.key === 'Enter') {
                                             e.preventDefault();
                                             handleAddBenefit();
@@ -539,7 +525,7 @@ export default function NutriSwapScreen() {
                                 />
                                 <button
                                     type="button"
-                                    className="px-3 py-2 bg-blue-600 text-white rounded-md"
+                                    className="px-3 py-2 bg-rose-600 text-white rounded-md"
                                     onClick={handleAddBenefit}
                                 >
                                     Add
@@ -604,7 +590,7 @@ export default function NutriSwapScreen() {
                                 )}
                                 <button
                                     type="button"
-                                    className="px-3 py-2 bg-blue-600 text-white rounded-md"
+                                    className="px-3 py-2 bg-rose-600 text-white rounded-md"
                                     onClick={() => fileInputRef.current?.click()}
                                 >
                                     Add
@@ -643,8 +629,8 @@ export default function NutriSwapScreen() {
                             )}
                         </div>
 
-                        <div className="flex justify-end gap-2">
-                            {editMode && (
+                        </div>
+                        <div className="flex justify-end gap-2 border-t p-4">
                                 <button
                                     type="button"
                                     className="px-4 py-2 bg-gray-500 text-white rounded-md text-sm"
@@ -652,11 +638,10 @@ export default function NutriSwapScreen() {
                                 >
                                     Cancel
                                 </button>
-                            )}
 
                             <button
                                 type="button"
-                                className={`px-4 py-2 ${editMode ? 'bg-blue-600' : 'bg-green-600'} text-white rounded-md text-sm flex items-center gap-1`}
+                                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-sm flex items-center gap-1"
                                 onClick={handleAddFoodItem}
                                 disabled={isUploading}
                             >
@@ -669,17 +654,11 @@ export default function NutriSwapScreen() {
                                 )}
                             </button>
                         </div>
-                    </div>}
-
-
-                    {/* Food Items List */}
-
-                    <FoodList lastCatergory={category} onEditFood={handleEditFood} onDeleteFood={handleDeleteFood} />
-
-                </div>
-            </div>
-
-            {/* Bottom Navigation */}
+                    </DialogContent>
+                </Dialog>
+                <FoodList activeTab={activeTab} setActiveTab={setActiveTab}
+                    onEditFood={handleEditFood} onDeleteFood={handleDeleteFood} />
+            </main>
             <MobileAdminNav />
         </>
     );
