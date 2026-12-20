@@ -243,7 +243,7 @@ export const API_URL = {
     SAVE_PUSH_SUBSCRIPTION: '/notification/saveSubscription',
     SEND_REMINDER: '/notification/sendReminder',
     NOTIFY_COACH_QUERY: '/notification/notifyCoachQuery',
-    COACH_SEND_MESSAGE: '/mealquery/coachSend',
+    COACH_SEND_MESSAGE: '/user/roster/message',
 
     // ── Fitness Tips ────────────────────────────────────────────────
     GET_DAILY_TIP: '/tips/daily',

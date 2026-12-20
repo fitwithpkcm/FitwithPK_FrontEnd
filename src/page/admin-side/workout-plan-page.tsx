@@ -1,3 +1,5 @@
+import { ClientDirectory, PlannerClient } from "./PlannerClient";
+import { useAuth } from "../../hooks/use-auth";
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -78,7 +80,7 @@ function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: str
   const shift = (dir: -1|1) => onSelect(ddmmyyyy(moment(selected,"DD-MM-YYYY").add(dir*7,"days")));
 
   return (
-    <div className="flex items-center gap-1 bg-blue-700/30 rounded-xl px-1 py-1 mt-2">
+    <div className="flex items-center gap-1 bg-white/5 rounded-xl px-1 py-1 mt-2">
       <button onClick={() => shift(-1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
         <ChevronLeft className="h-4 w-4" />
       </button>
@@ -90,7 +92,7 @@ function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: str
             <button key={day} onClick={() => onSelect(day)} className="flex flex-col items-center gap-0.5 py-0.5">
               <span className={`text-[9px] font-medium ${active ? "text-white" : "text-blue-200"}`}>{labels[i]}</span>
               <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                active ? "bg-white text-blue-700 font-bold shadow"
+                active ? "bg-lime-300 text-teal-950 font-bold shadow"
                 : todayDay ? "border border-white/60 text-white"
                 : "text-blue-100 hover:bg-white/10"
               }`}>
@@ -545,7 +547,7 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
 
   return (
     <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
+      <DrawerContent className="cp-editor bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
         <div className="flex items-center justify-between px-5 pb-3">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
             {workout.IdWorkout ? "Edit Workout" : "New Workout"}
@@ -560,6 +562,7 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
             <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Workout Name *</label>
             <Input placeholder="e.g. Upper Body Strength" value={workout.WorkoutName}
               onChange={e => setField("WorkoutName", e.target.value)} />
+            {!workout.IdWorkout && <div className="cp-presets">{WORKOUT_TYPES.filter(type=>type!=="Rest Day").map(type=><button key={type} aria-pressed={workout.WorkoutName===type} onClick={()=>setField("WorkoutName",type)}>{type}</button>)}</div>}
           </div>
           <div>
             <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Scheduled Date *</label>
@@ -596,10 +599,10 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
             )}
             <div className="space-y-2">
               {workout.Exercises.length === 0 ? (
-                <button onClick={addEx}
+                <button onClick={()=>library.length?setBrowserOpen(true):addEx()}
                   className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-600 text-gray-400 hover:border-blue-300 hover:text-blue-500 flex flex-col items-center gap-2 transition-colors">
                   <Plus className="h-6 w-6" />
-                  <span className="text-sm">Add your first exercise</span>
+                  <span className="text-sm">{library.length?"Choose exercises from library":"Add your first exercise"}</span>
                 </button>
               ) : workout.Exercises.map((ex, i) => (
                 <ExerciseEditorRow key={i} ex={ex} index={i} library={library} onChange={changeEx} onRemove={removeEx} />
@@ -608,7 +611,7 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
           </div>
 
           <button onClick={handleSave} disabled={saving}
-            className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
+            className="cp-save w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
             {saving
               ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</>
               : <><Check className="h-4 w-4" strokeWidth={3} /> Save Workout</>}
@@ -2028,11 +2031,12 @@ function RecentlyDeletedDrawer({ open, workouts, restoringId, onClose, onRestore
 // ── Main Page ─────────────────────────────────────────────────────
 
 export default function AdminWorkoutPlanPage() {
+  const {user}=useAuth();
   useEffect(() => { setBaseUrl(BASE_URL); }, []);
 
   const [pageTab, setPageTab]               = useState<"workouts"|"templates"|"library"|"weekly"|"progress">("workouts");
   const [selectedClient, setSelectedClient] = useState<number|null>(null);
-  const [selectedDate, setSelectedDate]     = useState(ddmmyyyy(moment()));
+  const [selectedDate, setSelectedDate]     = useState<string>(window.history.state?.usr?.plannerDate ?? ddmmyyyy(moment()));
   const [editorOpen, setEditorOpen]         = useState(false);
   const [editingWorkout, setEditingWorkout] = useState<IWorkout|null>(null);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
@@ -2046,12 +2050,17 @@ export default function AdminWorkoutPlanPage() {
 
   // ── Queries ────────────────────────────────────────────────────
 
-  const { data: clientsRes, isLoading: clientsLoading } = useQuery({
-    queryKey: ["users-for-coach-workout"],
+  const { data: clientsRes, isLoading: clientsLoading, isError: clientsError, refetch: reloadClients } = useQuery({
+    queryKey: ["users-for-coach-workout",user?.info?.EmailID],
     queryFn: () => getUserListForACoach({}),
-    staleTime: Infinity,
+    staleTime: 30000,
   });
   const clients: IUser[] = (clientsRes?.data?.data ?? []).filter((c: IUser) => c.ActiveStatus === ACCESS_STATUS.ACTIVE.NUMBER);
+  const initialClient=useRef(window.history.state?.usr?.selectedUserID);
+  useEffect(() => {
+    const requested = initialClient.current;
+    if (requested && clients.some(c => c.IdUser === requested)) {setSelectedClient(requested);initialClient.current=null;}
+  }, [clientsRes]);
 
   const { data: libraryRes, refetch: refetchLibrary } = useQuery({
     queryKey: ["exercise-library"],
@@ -2162,72 +2171,14 @@ export default function AdminWorkoutPlanPage() {
   const doneEx  = allLogs.filter(l => l.IsCompleted === 1).length;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
-
-      {/* ── Header ────────────────────────────────────────────── */}
-      <div className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-blue-600 px-4 pt-4 pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Dumbbell className="h-5 w-5 text-white" />
-            <span className="text-lg font-bold text-white">Workout Planner</span>
-          </div>
-          {pageTab === "workouts" && (
-            <div className="flex items-center gap-1.5">
-              <button
-                title="Recently Deleted"
-                onClick={() => {
-                  if (!selectedClient) { toast.error("Select a client first"); return; }
-                  setDeletedOpen(true);
-                }}
-                className="flex items-center justify-center w-8 h-8 bg-white/20 hover:bg-white/30 text-white rounded-full transition-colors">
-                <RotateCcw className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => {
-                  if (!selectedClient) { toast.error("Select a client first"); return; }
-                  setTemplateDrawerOpen(true);
-                }}
-                className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-3 py-1.5 rounded-full transition-colors">
-                <LayoutGrid className="h-4 w-4" /> From Template
-              </button>
-              <button
-                onClick={() => {
-                  if (!selectedClient) { toast.error("Select a client first"); return; }
-                  setEditingWorkout(createBlankWorkout(selectedClient, selectedDate));
-                  setEditorOpen(true);
-                }}
-                className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white font-bold text-sm px-3 py-1.5 rounded-full transition-colors">
-                <Plus className="h-4 w-4" /> New
-              </button>
-            </div>
-          )}
+    <div className="cp-page cp-workouts">
+      <header className="cp-header">
+        <div className="cp-title">
+          <h1><Dumbbell size={21}/> Workouts</h1>
+          {selectedClient && pageTab==="workouts" && <button onClick={()=>setDeletedOpen(true)}><RotateCcw size={15}/>Recently deleted</button>}
         </div>
-
-        {/* Show client picker on workouts and weekly tabs */}
-        {pageTab !== "library" && pageTab !== "templates" && (
-          <div className="mt-3">
-            {clientsLoading ? (
-              <div className="h-10 bg-white/20 rounded-xl animate-pulse" />
-            ) : (
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-200" />
-                <select value={selectedClient ?? ""} onChange={e => setSelectedClient(e.target.value ? Number(e.target.value) : null)}
-                  className="w-full h-10 text-sm bg-white/15 border border-white/20 rounded-xl pl-9 pr-3 text-white appearance-none focus:outline-none focus:ring-1 focus:ring-white/40">
-                  <option value="" className="bg-blue-700 text-white">Select a client…</option>
-                  {clients.map(c => (
-                    <option key={c.IdUser} value={c.IdUser} className="bg-blue-700 text-white">
-                      {c.FirstName} {c.LastName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Date nav + week strip only for workouts tab */}
-        {pageTab === "workouts" && (
-          <>
+        {pageTab!=="library" && pageTab!=="templates" && <PlannerClient clients={clients} selected={selectedClient} onPick={setSelectedClient} date={selectedDate}/>}
+        {pageTab==="workouts" && selectedClient && (<>
             <div className="flex items-center justify-between mt-2">
               <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
                 onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}>
@@ -2246,10 +2197,10 @@ export default function AdminWorkoutPlanPage() {
             <WeekStrip selected={selectedDate} onSelect={setSelectedDate} />
           </>
         )}
-      </div>
+      </header>
 
       {/* ── Page Tabs ─────────────────────────────────────────── */}
-      <div className="flex-shrink-0 flex overflow-x-auto no-scrollbar bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+      <div className="cp-tabs flex-shrink-0 flex overflow-x-auto no-scrollbar bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
         <button onClick={() => setPageTab("workouts")}
           className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
             pageTab === "workouts"
@@ -2311,39 +2262,16 @@ export default function AdminWorkoutPlanPage() {
           <LibraryManager library={library} onRefresh={() => refetchLibrary()} />
         )}
 
-        {/* ── Weekly Plan Tab ───────────────────────────────────── */}
-        {pageTab === "weekly" && (
-          <WeeklyPlannerTab selectedClient={selectedClient} library={library} />
-        )}
-
-        {/* ── Progress Tab ─────────────────────────────────────── */}
-        {pageTab === "progress" && (
-          selectedClient ? (
-            <WorkoutProgressCharts idUser={selectedClient} isAdmin />
-          ) : (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
-              <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
-                <BarChart2 className="h-7 w-7 text-gray-400 dark:text-gray-600" />
-              </div>
-              <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Select a client</p>
-              <p className="text-xs text-gray-400 mt-1">Choose a client to view their progress charts.</p>
-            </div>
-          )
-        )}
-
-        {/* ── Workouts Tab ─────────────────────────────────────── */}
+        {!selectedClient && pageTab!=="templates" && pageTab!=="library" &&
+          <div className="cp-start">
+            <h2>Choose a client</h2>
+            <p>{pageTab==="progress"?"Review training volume and strength trends.":pageTab==="weekly"?"Assign several sessions or copy a training week.":"Create a session, use a template or plan the week."}</p>
+            <ClientDirectory clients={clients} loading={clientsLoading} error={clientsError} retry={()=>reloadClients()} onPick={setSelectedClient}/>
+          </div>}
+        {pageTab==="weekly" && selectedClient && <WeeklyPlannerTab key={selectedClient} selectedClient={selectedClient} library={library}/>}
+        {pageTab==="progress" && selectedClient && <WorkoutProgressCharts key={selectedClient} idUser={selectedClient} isAdmin/>}
         {pageTab === "workouts" && (
           <>
-            {!selectedClient && (
-              <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="w-16 h-16 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
-                  <User className="h-7 w-7 text-gray-400 dark:text-gray-600" />
-                </div>
-                <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">Select a client</p>
-                <p className="text-xs text-gray-400 mt-1">Choose a client to view or plan their workouts.</p>
-              </div>
-            )}
-
             {selectedClient && workoutsLoading && (
               <div className="flex justify-center py-16">
                 <Loader2 className="h-7 w-7 animate-spin text-blue-500" />
@@ -2356,38 +2284,16 @@ export default function AdminWorkoutPlanPage() {
               </div>
             )}
 
-            {selectedClient && !workoutsLoading && workouts.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Workouts",  value: workouts.length, color: "text-blue-600 dark:text-blue-400" },
-                  { label: "Exercises", value: totalEx,         color: "text-gray-700 dark:text-gray-200" },
-                  { label: "Done",      value: doneEx,          color: doneEx > 0 ? "text-green-600 dark:text-green-400" : "text-gray-300 dark:text-gray-600" },
-                ].map(({ label, value, color }) => (
-                  <Card key={label} className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700">
-                    <CardContent className="px-3 py-2 text-center">
-                      <p className={`text-lg font-bold ${color}`}>{value}</p>
-                      <p className="text-[10px] text-gray-400">{label}</p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-
-            {selectedClient && !workoutsLoading && !isError && workouts.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl">
-                <Dumbbell className="h-10 w-10 text-gray-300 dark:text-gray-600 mb-3" />
-                <p className="text-sm font-semibold text-gray-500 dark:text-gray-400">No workouts for this date</p>
-                <div className="mt-3 flex items-center gap-4">
-                  <button onClick={() => setTemplateDrawerOpen(true)}
-                    className="flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors">
-                    <LayoutGrid className="h-4 w-4" /> From template
-                  </button>
-                  <button onClick={() => { setEditingWorkout(createBlankWorkout(selectedClient!, selectedDate)); setEditorOpen(true); }}
-                    className="flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 transition-colors">
-                    <Plus className="h-4 w-4" /> Create workout
-                  </button>
+            {selectedClient && !workoutsLoading && !isError && (
+              <section className="cp-summary">
+                <small>{moment(selectedDate,"DD-MM-YYYY").format("dddd, D MMMM")}</small>
+                <h2>{workouts.length ? workouts.length+" session"+(workouts.length===1?"":"s") : "Plan a workout"}</h2>
+                <p>{workouts.length ? doneEx+" of "+totalEx+" exercises completed" : "No sessions scheduled. Start fresh or reuse a routine."}</p>
+                <div className="cp-actions">
+                  <button onClick={()=>{setEditingWorkout(createBlankWorkout(selectedClient,selectedDate));setEditorOpen(true)}}><Plus size={16}/>New workout</button>
+                  <button onClick={()=>setTemplateDrawerOpen(true)}><LayoutGrid size={15}/>Use template</button>
                 </div>
-              </div>
+              </section>
             )}
 
             {!workoutsLoading && workouts.map(w => (

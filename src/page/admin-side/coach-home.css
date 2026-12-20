@@ -1,0 +1,76 @@
+.coach-home {
+  min-height:100dvh;
+  background:#f3f7f6;
+  color:#11282b;
+  padding-bottom:calc(90px + env(safe-area-inset-bottom));
+}
+.coach-wrap {width:min(100% - 40px,1040px);margin:auto}
+.coach-home header {background:#101d23;padding-top:env(safe-area-inset-top)}
+.coach-brand,.coach-brand a,.coach-overview>*,.coach-links a,.coach-home aside,.coach-notes form,.coach-notes>div {
+  display:flex;align-items:center;gap:12px;
+}
+.coach-brand {height:68px;color:white;font-size:19px;font-weight:800;letter-spacing:-.04em}
+.coach-brand>svg,.coach-overview>*>svg:first-child {color:#c1fa63}
+.coach-brand span {font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#c5d6d5;border-left:1px solid #425354;padding-left:12px}
+.coach-brand a {position:relative;margin-left:auto;border-radius:50%;background:#ffffff12;width:40px;height:40px;justify-content:center}
+.coach-brand b {position:absolute;top:-3px;right:-5px;padding:1px 5px;background:#c1fa63;color:#132422;font-size:11px;border-radius:12px}
+.coach-intro {padding:30px 0 20px}
+.coach-intro p,.coach-notes p {font-size:13px;color:#596e72}
+.coach-intro h1 {font-size:clamp(25px,4vw,36px);font-weight:750;letter-spacing:-.04em;line-height:1.2;margin-top:5px;overflow-wrap:anywhere}
+.coach-overview {background:linear-gradient(115deg,#124642,#10252c 72%);color:white;display:grid;grid-template-columns:1.35fr 1fr 1fr;padding:12px;border-radius:22px}
+.coach-overview>* {padding:16px;min-width:0}
+.coach-overview a,.coach-overview button {background:#ffffff0c;margin:4px;border-radius:14px;font-weight:650;text-align:left}
+.coach-overview a:hover,.coach-overview button:hover,.coach-brand a:hover {background:#ffffff1a}
+.coach-home main svg {flex:none}
+.coach-overview p {font-weight:450;font-size:13px;color:#c6dbda;margin-top:3px}
+.coach-overview small {font-size:15px;font-weight:650}
+.coach-review p b {font-size:21px;color:white}
+.coach-ring {width:80px;height:80px;flex:none;border-radius:50%;padding:6px}
+.coach-ring strong {display:grid;place-items:center;background:#14383a;border-radius:50%;height:100%;font-size:20px;letter-spacing:-.04em}
+.coach-overview svg:last-child,.coach-links a>svg {margin-left:auto;opacity:.65}
+.coach-grid {display:grid;grid-template-columns:1.45fr 1fr;gap:28px}
+.coach-grid h2 {margin:26px 0 12px;font-size:18px;font-weight:730;letter-spacing:-.025em}
+.coach-links,.coach-notes {background:white;border:1px solid #dfe8e6;border-radius:18px;overflow:hidden}
+.coach-links {display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#e6eeed}
+.coach-links a {background:white;padding:19px 14px;font-size:14px;font-weight:650;line-height:1.3}
+.coach-links a:hover,.coach-notes button:hover,.coach-home aside button:hover {background:#ecf7f4}
+.coach-links i,.coach-notes button,.coach-home aside button {display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:#08695f;flex:none}
+.coach-links i {background:#e2f5ef}
+.coach-links a:nth-child(2) i {background:#fff0dd;color:#a5530b}
+.coach-links a:nth-child(3) i {background:#eeeafa;color:#6854a5}
+.coach-links a:nth-child(4) i {background:#e7f2ff;color:#326798}
+.coach-notes {padding:16px}
+.coach-notes form {gap:6px;background:#f4f8f7;border:1px solid #dae7e4;padding:4px;border-radius:14px}
+.coach-notes input {min-width:0;flex:1;background:none;padding:0 8px;font-size:16px}
+.coach-notes form button {color:white;background:#09695e}
+.coach-notes form button:hover {background:#124642}
+.coach-notes form button:disabled {opacity:.55}
+.coach-notes>div {border-bottom:1px solid #e6eeed;justify-content:space-between;font-size:14px;padding:5px 0;overflow-wrap:anywhere}
+.coach-notes p {font-size:12px;margin-top:12px}
+.coach-home aside {margin-top:14px;background:#e0efed;border-radius:14px;font-size:13px;padding:6px 12px}
+.coach-home aside span {flex:1}
+.coach-home aside button {width:auto;padding:0 6px;font-weight:650}
+.coach-home nav>div {max-width:760px;margin:auto;padding-bottom:env(safe-area-inset-bottom)}
+.coach-home nav a span {font-size:11px}
+.coach-home nav a:first-child div,.coach-home nav a:first-child span {color:#076b5f}
+.coach-home nav a:first-child div {background:#d7f4e9}
+@media(max-width:850px){
+  .coach-grid {grid-template-columns:1fr;gap:0}
+  .coach-overview {grid-template-columns:1fr 1fr;padding:8px}
+  .coach-review {grid-column:span 2;gap:18px;padding:10px 12px 14px}
+  .coach-ring {width:68px;height:68px;padding:5px}
+  .coach-ring strong {font-size:17px}
+  .coach-intro {padding:20px 0 14px}
+  .coach-grid h2 {margin-top:20px}
+}
+@media(max-width:540px){
+  .coach-wrap {width:calc(100% - 28px)}
+  .coach-brand {height:58px}
+  .coach-overview a,.coach-overview button {position:relative;align-items:start;flex-direction:column;gap:5px;padding:12px;font-size:15px}
+  .coach-overview svg:last-child {position:absolute;right:10px;top:14px}
+  .coach-overview p {font-size:12px}
+  .coach-links a {position:relative;align-items:start;flex-direction:column;padding:13px;gap:9px}
+  .coach-links a>svg {position:absolute;right:12px;top:23px}
+  .coach-links i {height:34px;width:34px}
+  .coach-home aside {gap:4px}
+}

@@ -1,0 +1,104 @@
+.roster,.rs-sheet {color:#142d30;font-size:14px}
+.roster {min-height:100dvh;background:#f3f7f6;padding-bottom:96px}
+.rs-width {width:min(1140px,100% - 40px);margin:auto}
+.roster header {background:#102329;color:white;padding-top:env(safe-area-inset-top)}
+.roster header>div,.rs-sticky>div,.rs-sticky label,.rs-tabs,.rs-heading,.rs-flags button,.rs-name,.rs-name strong,.rs-plan,.rs-sheet figcaption,.rs-week {
+  display:flex;align-items:center;gap:12px;
+}
+.roster header>div {height:72px}
+.roster h1 {font-weight:740;font-size:24px;letter-spacing:-.04em}
+.roster h2 {font-weight:720;font-size:18px;letter-spacing:-.025em}
+.roster button,.rs-sheet button {min-height:38px;font-weight:600}
+.roster header button,.rs-flags i,.rs-name i,.rs-week i,.rs-shortcuts button {display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px}
+.roster header button {width:38px;background:#ffffff14}
+.roster header .rs-add {margin-left:auto;background:#c1fa63;color:#132526;width:auto;padding:0 15px}
+.rs-sticky {position:sticky;top:0;background:white;z-index:10;border-bottom:1px solid #dfeae7}
+.rs-sticky>div {padding:14px 0;justify-content:space-between}
+.rs-sticky label,.rs-sheet input {background:#f4f8f7;border:1px solid #d7e5e2;border-radius:12px;padding:10px 12px;flex:1;max-width:380px;color:#57706f}
+.rs-sticky label:focus-within {border-color:#008476}
+.rs-sticky input {min-width:0;width:100%;background:none;outline:none;color:#153637}
+.rs-tabs {overflow-x:auto;gap:4px}
+.rs-tabs button {white-space:nowrap;padding:0 12px;color:#56706f;border-radius:10px;font-size:13px}
+.rs-tabs b {margin-left:3px;font-size:12px}
+.rs-tabs [aria-pressed=true] {background:#123d3e;color:white}
+.rs-tabs [aria-pressed=true] b {color:#c1fa63}
+.roster main {padding-top:22px}
+.rs-flags {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 8px}
+.rs-flags button {background:white;border:1px solid #dce7e5;padding:16px;border-radius:16px;text-align:left}
+.rs-flags button:hover,.rs-flags button[aria-pressed=true] {border-color:#0a8271;background:#e6faf4}
+.rs-flags i,.rs-name i {height:38px;width:38px;flex:none;font-style:normal;background:#ddf6ee;color:#066556}
+.rs-flags button:first-child i {background:#ffe9e6;color:#ae3931}
+.rs-flags button:nth-child(2) i {background:#fff0d6;color:#995400}
+.rs-flags button:nth-child(3) i {background:#eee9ff;color:#6750a4}
+.rs-flags b {margin-left:auto;font-size:21px}
+.rs-caption,.roster small,.rs-sheet small,.rs-sheet p,.rs-sheet figcaption {color:#597071;font-size:12px;font-weight:450}
+.rs-heading {margin:22px 0 10px}
+.rs-heading h2 {margin-right:auto}
+.rs-heading button,.roster [role=alert] button,.rs-plan button {color:#087566;font-size:13px}
+.rs-heading select,.rs-heading button[aria-label] {display:none}
+.roster table {background:white;width:100%;border-radius:16px;box-shadow:0 0 0 1px #deebe8;overflow:hidden;text-align:left}
+.roster th,.roster td {padding:10px 14px}
+.roster th {font-size:12px;color:#52686a;background:#e6efed;padding-block:4px}
+.roster td {border-top:1px solid #e6edec;font-variant-numeric:tabular-nums}
+.roster tbody tr:hover {background:#fcfffe}
+.rs-name {text-align:left;overflow-wrap:anywhere}
+.rs-name strong {font-weight:670;gap:6px}
+.rs-name:hover strong,.rs-name svg {color:#087566}
+.roster td small {display:block}
+.rs-status {display:inline-block;background:#ebeff1;color:#526467;padding:4px 9px;border-radius:15px;font-size:12px;font-weight:600}
+.rs-status[data-status=Active],.rs-week i[data-done=true] {background:#ddf6eb;color:#08634b}
+.rs-status[data-status=Paused] {background:#fff0d6;color:#965414}
+.rs-warning {color:#a75306;font-weight:650}
+.roster progress {display:block;appearance:none;width:80px;height:5px;border:0;border-radius:6px;overflow:hidden;background:#e3eeed;margin-top:4px}
+.roster progress::-webkit-progress-bar {background:#e3eeed}
+.roster progress::-webkit-progress-value {background:#078270;border-radius:6px}
+.roster td:last-child button {display:grid;place-items:center;min-width:36px;border-radius:12px}
+.roster td:last-child button:hover {background:#e2eeeb}
+.rs-sheet {background:white;overflow-y:auto;max-height:92dvh;border-radius:22px;gap:16px}
+.rs-sheet h3 {font-weight:700;margin-bottom:8px}
+.rs-sheet p {overflow-wrap:anywhere;font-size:14px}
+.rs-plan {background:#eaf5f2;padding:10px 12px;border-radius:12px;font-size:13px;flex-wrap:wrap}
+.rs-plan button {margin-left:auto}
+.rs-week,.rs-sheet figcaption {justify-content:space-between;gap:2px}
+.rs-week span {font-size:11px;text-align:center;color:#476062}
+.rs-week i {margin:5px auto;width:30px;height:30px;font-style:normal;background:#eef2f3}
+.rs-week i[data-done=false] {color:#b43e31;background:#ffede9}
+.rs-sheet figure svg {width:100%;max-height:116px}
+.rs-shortcuts {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.rs-shortcuts button {flex-direction:column;background:#edf6f3;color:#07695e;font-size:12px;padding:10px 0}
+.rs-shortcuts svg {width:19px}
+.rs-sheet button:disabled {opacity:.5}
+.rs-primary {width:100%;border-radius:12px;color:#c1fa63;background:#113837;padding:13px}
+.rs-sheet input {display:block;width:100%;max-width:none;margin:5px 0 16px}
+.rs-sheet.rs-chat {height:80dvh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.rs-chat>button:last-child {display:none}
+@media(max-width:900px){
+  .rs-sticky>div {flex-direction:column;align-items:stretch;gap:7px;padding:10px 0 5px}
+  .rs-sticky label {max-width:none;flex:auto;font-size:16px;padding:8px 10px}
+  .rs-flags {grid-template-columns:1fr 1fr}
+  .rs-width {width:calc(100% - 28px)}
+  .rs-tabs button {padding:0 8px}
+  .roster header>div {height:60px}
+  .roster main {padding-top:14px}
+  .rs-flags button {padding:10px;gap:6px;font-size:12px;line-height:1.2}
+  .rs-flags b {font-size:17px}
+  .rs-flags i {height:28px;width:28px;border-radius:9px}
+  .rs-caption {font-size:11px}
+  .rs-heading {gap:6px;flex-wrap:wrap;margin-top:14px}
+  .rs-heading select,.rs-heading button[aria-label] {display:block;background:white;padding:6px;border-radius:8px;font-size:12px;min-height:34px}
+  .roster table,.roster tbody {display:block;background:none;box-shadow:none}
+  .roster thead {display:none}
+  .roster tr {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:white;border-radius:16px;border:1px solid #dfeae8;padding:12px;position:relative;margin-bottom:10px}
+  .roster td {padding:10px 0 0;font-size:13px}
+  .roster td[data-label]:before {content:attr(data-label);font-size:10px;color:#587071;display:block;margin-bottom:3px}
+  .roster td:first-child {grid-column:1/-1;border:0;padding:0 110px 10px 0;font-size:14px}
+  .roster td:nth-child(2),.roster td:last-child {position:absolute;top:12px;right:42px;border:0;padding:6px 0}
+  .roster td:last-child {right:5px;padding:0}
+  .rs-name {gap:8px}
+  .rs-status {font-size:10px;padding:4px 6px}
+  .roster td small {font-size:10px}
+  .roster progress {width:82%}
+}
+@media(max-width:640px){
+  .rs-sheet[role=dialog] {top:auto;bottom:0;transform:translateX(-50%);border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
+}

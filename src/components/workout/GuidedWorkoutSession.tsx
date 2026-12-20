@@ -1,99 +1,80 @@
 import React, { useEffect, useState } from "react";
-import { X, Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, Timer, ChevronDown } from "lucide-react";
 import toast from "react-hot-toast";
 import { IWorkout, IExercise, ISetLog } from "../../interface/IWorkout";
 import GuidedExercisePanel from "./GuidedExercisePanel";
 import VideoSheet from "./VideoSheet";
+import "./guided.css";
 
-interface GuidedWorkoutSessionProps {
+interface Props {
   workout: IWorkout;
-  allSetLogs: ISetLog[]; // today's logs across all of this workout's exercises
+  allSetLogs: ISetLog[];
   selectedDate: string;
   saving: boolean;
   onClose: () => void;
-  onCommitSet: (ex: IExercise, setNumber: number, reps: number, weight: number | undefined, unit: string, existing: ISetLog | null) => void;
-  onDeleteSet: (setLog: ISetLog) => void;
+  onCommitSet: (ex: IExercise, n: number, reps: number, weight: number | undefined, unit: string, notes?: string) => void;
+  onDeleteSet: (log: ISetLog) => void;
 }
 
-function useElapsed() {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const start = Date.now();
-    const id = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-export default function GuidedWorkoutSession({
-  workout, allSetLogs, selectedDate, saving, onClose, onCommitSet, onDeleteSet,
-}: GuidedWorkoutSessionProps) {
-  const [index, setIndex] = useState(0);
-  const [videoOpen, setVideoOpen] = useState(false);
-  const elapsed = useElapsed();
-
+export default function GuidedWorkoutSession({workout, allSetLogs, selectedDate, saving, onClose, onCommitSet, onDeleteSet}: Props) {
   const exercises = workout.Exercises;
+  const counts = exercises.map(ex => allSetLogs.filter(l => l.IdExercise === ex.IdExercise && l.SetNumber <= ex.Sets).length);
+  const incomplete = exercises.findIndex((ex,i) => counts[i] < ex.Sets);
+  const [index, go] = useState(Math.max(0,incomplete));
+  const activeButton = React.useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    activeButton.current?.scrollIntoView({block:"nearest", inline:"nearest"});
+  }, [index]);
+  const [video, showVideo] = useState(false);
+  const [start] = useState(Date.now);
+  const [elapsed, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick(Math.floor((Date.now()-start)/1000)),1000);
+    return () => clearInterval(id);
+  },[start]);
   const exercise = exercises[index];
-  const exerciseLogs = allSetLogs.filter(l => l.IdExercise === exercise?.IdExercise);
-
-  const totalSets = exercises.reduce((sum, e) => {
-    const logged = allSetLogs.filter(l => l.IdExercise === e.IdExercise).length;
-    return sum + Math.max(e.Sets, logged);
-  }, 0);
-  const doneSets = exercises.reduce((sum, e) => sum + allSetLogs.filter(l => l.IdExercise === e.IdExercise).length, 0);
-
   if (!exercise) return null;
-
-  const handleFinish = () => {
-    if (totalSets > 0 && doneSets >= totalSets) toast.success("Nice work! Workout complete.");
+  const finish = () => {
+    if (incomplete < 0) toast.success("Nice work! Workout complete.");
     onClose();
   };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-white dark:bg-gray-950 flex flex-col">
-      <div className="flex-shrink-0 px-4 pt-10 pb-3 border-b border-gray-100 dark:border-gray-800">
-        <div className="flex items-center justify-between">
-          <button onClick={onClose} className="w-9 h-9 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500">
-            <X className="h-4 w-4" />
-          </button>
-          <div className="text-center">
-            <p className="text-sm font-bold text-gray-900 dark:text-white">{workout.WorkoutName}</p>
-            <p className="text-[11px] text-gray-400 tabular-nums">{elapsed} · {doneSets}/{totalSets} sets</p>
+  const total = exercises.reduce((sum,e) => sum + Number(e.Sets),0);
+  const next = exercises.findIndex((ex,i) => i>index && counts[i]<ex.Sets);
+  const destination = next>=0 ? next : incomplete;
+  return <div className="guided fixed inset-0 z-50 flex flex-col">
+    <header>
+      <div className="gs-line">
+        <button aria-label="Close session" onClick={onClose}><X size={19}/></button>
+        <div className="flex-1 min-w-0">
+          <h1 className="truncate">{workout.WorkoutName}</h1>
+          <div className="flex items-center gap-2 text-xs tabular-nums"><Timer size={14}/>
+            {Math.floor(elapsed/60)}:{String(elapsed%60).padStart(2,"0")} · {counts.reduce((a,b)=>a+b,0)}/{total} planned sets
           </div>
-          <button onClick={handleFinish} className="w-9 h-9 rounded-full bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-            <Check className="h-4 w-4" strokeWidth={3} />
-          </button>
         </div>
-        <p className="text-center text-[11px] text-gray-400 mt-2">Exercise {index + 1} / {exercises.length}</p>
+        <button disabled={saving} onClick={finish}>Finish</button>
       </div>
-
-      <GuidedExercisePanel
-        exercise={exercise}
-        workoutName={workout.WorkoutName}
-        todaySetLogs={exerciseLogs}
-        selectedDate={selectedDate}
-        saving={saving}
-        onCommitSet={(setNumber, reps, weight, unit, existing) => onCommitSet(exercise, setNumber, reps, weight, unit, existing)}
-        onDeleteSet={onDeleteSet}
-        onOpenVideo={() => setVideoOpen(true)}
-      />
-
-      <div className="flex-shrink-0 flex items-center justify-between px-6 py-4 border-t border-gray-100 dark:border-gray-800">
-        <button onClick={() => setIndex(i => Math.max(0, i - 1))} disabled={index === 0}
-          className="flex items-center gap-1 text-sm font-semibold text-gray-600 dark:text-gray-300 disabled:opacity-30">
-          <ChevronLeft className="h-4 w-4" /> Prev
-        </button>
-        <button onClick={() => setIndex(i => Math.min(exercises.length - 1, i + 1))} disabled={index === exercises.length - 1}
-          className="flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-400 disabled:opacity-30">
-          Next <ChevronRight className="h-4 w-4" />
-        </button>
+      <div className="gs-switch">
+      <div className="gs-segments" role="group" aria-label="Exercises">{exercises.map((ex,i)=>
+        <button key={ex.IdExercise} ref={index===i?activeButton:null} aria-current={index===i?"step":undefined}
+          aria-label={`Exercise ${i+1}: ${ex.ExerciseName}, ${counts[i]} of ${ex.Sets} sets`}
+          title={ex.ExerciseName} onClick={()=>go(i)}>
+          {i+1}
+          <span style={{width:100*counts[i]/Math.max(1,ex.Sets)+"%"}}/>
+        </button>)}</div>
+      <label className="gs-picker">Jump to <ChevronDown size={16}/>
+        <select aria-label="Jump to exercise" value={index} onChange={e=>go(Number(e.target.value))}>
+          {exercises.map((ex,i)=><option key={ex.IdExercise} value={i}>{i+1}. {ex.ExerciseName} ({counts[i]}/{ex.Sets})</option>)}
+        </select>
+      </label>
       </div>
-
-      {videoOpen && exercise.VideoUrl && (
-        <VideoSheet url={exercise.VideoUrl} title={exercise.ExerciseName} onClose={() => setVideoOpen(false)} />
-      )}
-    </div>
-  );
+    </header>
+    <GuidedExercisePanel exercise={exercise} workoutName={workout.WorkoutName}
+      todaySetLogs={allSetLogs.filter(l=>l.IdExercise===exercise.IdExercise)}
+      selectedDate={selectedDate} saving={saving} onOpenVideo={()=>showVideo(true)}
+      onCommitSet={(...args)=>onCommitSet(exercise,...args)} onDeleteSet={onDeleteSet}
+      previous={index>0?()=>go(index-1):undefined}
+      next={destination>=0 && destination!==index?()=>go(destination):undefined}
+      finish={finish}/>
+    {video && exercise.VideoUrl && <VideoSheet url={exercise.VideoUrl} title={exercise.ExerciseName} onClose={()=>showVideo(false)}/>}
+  </div>;
 }

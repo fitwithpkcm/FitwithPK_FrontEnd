@@ -15,6 +15,7 @@ import {
   getPendingQueriesForCoach,
   getMealQueriesForClient,
   replyMealQuery,
+  coachSendMessage,
 } from "../../services/MealQueryService";
 import { getUserListForACoach } from "../../services/AdminServices";
 import { IUser } from "../../interface/models/User";
@@ -62,7 +63,7 @@ interface ThreadViewProps {
   onBack: () => void;
 }
 
-function ThreadView({ client, onBack }: ThreadViewProps) {
+export function ThreadView({ client, onBack }: ThreadViewProps) {
   const [text, setText] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -88,28 +89,22 @@ function ThreadView({ client, onBack }: ThreadViewProps) {
   }, [messages.length]);
 
   const sendMutation = useMutation({
-    mutationFn: (msg: string) => {
-      if (!nextUnanswered) {
-        return Promise.reject(new Error("no_pending"));
-      }
-      return replyMealQuery({ IdQuery: nextUnanswered.IdQuery!, Answer: msg });
+    mutationFn: async (msg: string) => {
+      const res = nextUnanswered
+        ? await replyMealQuery({ IdQuery: nextUnanswered.IdQuery!, Answer: msg })
+        : await coachSendMessage({ IdUser: client.IdUser!, Message: msg });
+      if (!res.data.success) throw new Error("Send failed");
     },
     onSuccess: () => {
       setText("");
       queryClient.invalidateQueries({ queryKey: ["admin-thread", client.IdUser] });
       queryClient.invalidateQueries({ queryKey: ["admin-pending-queries"] });
     },
-    onError: (err: Error) => {
-      if (err.message === "no_pending") {
-        toast("Waiting for client to send a message first", { icon: "💬" });
-      } else {
-        toast.error("Failed to send");
-      }
-    },
+    onError: () => toast.error("Failed to send"),
   });
 
   const handleSend = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || sendMutation.isPending || isFetching) return;
     sendMutation.mutate(text.trim());
   };
 
@@ -184,16 +179,9 @@ function ThreadView({ client, onBack }: ThreadViewProps) {
 
       {/* input — always visible */}
       <div className="flex-shrink-0 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-3 flex items-end gap-2 relative">
-        {!nextUnanswered && thread.length > 0 && (
-          <div className="absolute left-0 right-0 bottom-full mb-1 px-4">
-            <p className="text-[10px] text-center text-amber-500 bg-amber-50 dark:bg-amber-950/30 rounded-full py-1 px-3">
-              Waiting for client's next message to reply
-            </p>
-          </div>
-        )}
         <textarea
           className="flex-1 min-h-[44px] max-h-[120px] px-3.5 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-2xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 resize-none focus:ring-2 focus:ring-blue-300 outline-none"
-          placeholder={nextUnanswered ? "Type a message…" : "Waiting for client to message first…"}
+          placeholder="Type a message…" maxLength={1000}
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}

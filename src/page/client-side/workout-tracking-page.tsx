@@ -1328,6 +1328,7 @@ export default function WorkoutTrackingPage() {
   // ── Mutations ────────────────────────────────────────────────────
 
   const invalidateSetLogs = (date = selectedDate) => {
+    queryClient.invalidateQueries({ queryKey: ["set-logs-for-exercise"] });
     queryClient.invalidateQueries({ queryKey: ["my-set-logs", date] });
     queryClient.invalidateQueries({ queryKey: ["home-today-set-logs", date] });
     queryClient.invalidateQueries({ queryKey: ["my-workout-history"] });
@@ -1493,10 +1494,10 @@ export default function WorkoutTrackingPage() {
   };
 
   // Guided workout session — a direct commit per row (no sheet), same underlying mutation.
-  const handleGuidedCommitSet = (ex: IExercise, setNumber: number, reps: number, weight: number|undefined, unit: string, existing: ISetLog|null) => {
+  const handleGuidedCommitSet = (ex: IExercise, setNumber: number, reps: number, weight: number|undefined, unit: string, notes?: string) => {
     if (!user || !guidedWorkout) return;
     logSetMut.mutate({
-      ...(existing ?? {}),
+      Notes: notes,
       IdExercise:    ex.IdExercise!,
       IdWorkout:     guidedWorkout.IdWorkout!,
       IdUser:        user.info.IdUser,

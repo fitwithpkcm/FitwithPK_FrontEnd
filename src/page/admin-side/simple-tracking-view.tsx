@@ -67,6 +67,7 @@ export default function SimpleTrackingView() {
   const [activeTab, setActiveTab] = useState("all");
   const [activeWeeklyTab, setActiveWeeklyTab] = useState("all");
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const requestedClient = React.useRef(window.history.state?.usr?.selectedUserID);
   const [viewMode, setViewMode] = useState<"daily" | "weekly">("daily");
 
   const currentDate = new Date();
@@ -92,6 +93,11 @@ export default function SimpleTrackingView() {
   });
 
   //fetch weekly
+  useEffect(() => {
+    if (!requestedClient.current || !UserListWithUpdates) return;
+    if (UserListWithUpdates.some(c => c.IdUser === requestedClient.current)) setSelectedUserId(requestedClient.current);
+    requestedClient.current = undefined;
+  }, [UserListWithUpdates]);
   const { data: UserListWithWeeklyUpdates, refetch: refetchWeeklyList } = useQuery<IWeeklyUpdatesForUser[]>({
     queryKey: ["coach-userlist-weekly"],
     queryFn: () => getUserListWithWeeklyUpdates_ForCoach(0).then(res =>

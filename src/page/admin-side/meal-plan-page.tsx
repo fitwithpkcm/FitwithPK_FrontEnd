@@ -1,3 +1,4 @@
+import { ClientDirectory, PlannerClient } from "./PlannerClient";
 "use client";
 
 import React, { useEffect, useState, useRef, useImperativeHandle, forwardRef } from "react";
@@ -24,7 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/pop
 import { Calendar } from "../../components/ui/calendar";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { useLocation } from "wouter";
-import { AdminPageHeader } from "../../components/layout/page-header";
+
 import { useAuth } from "../../hooks/use-auth";
 import { queryClient } from "../../lib/queryClient";
 import { ACCESS_STATUS, BASE_URL } from "../../common/Constant";
@@ -729,7 +730,7 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
               {consumedCnt}/{foodItems.length} eaten
             </span>
           )}
-          {!viewMode && (
+          {!viewMode && foodItems.length > 0 && (
             <button
               onClick={handleBrowseClick}
               className={`flex items-center gap-1 text-[11px] font-bold text-white px-3 py-1.5 rounded-full transition-colors ${accent.btn}`}
@@ -905,11 +906,11 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
           {foodItems.length === 0 && !showManual ? (
             <>
               <button onClick={handleBrowseClick}
-                className="flex-1 h-9 rounded-xl border-2 border-dashed border-gray-200 text-xs text-gray-400 font-medium hover:border-gray-300 hover:text-gray-500 transition-colors flex items-center justify-center gap-1">
-                <Search className="h-3.5 w-3.5" /> Browse foods
+                className="flex-1 h-10 rounded-xl bg-teal-800 text-sm font-semibold text-white flex items-center justify-center gap-2">
+                <Search className="h-3.5 w-3.5" /> Add foods
               </button>
               <button onClick={() => setShowManual(true)}
-                className="h-9 px-3 rounded-xl border-2 border-dashed border-gray-200 text-xs text-gray-400 font-medium hover:border-gray-300 hover:text-gray-500 transition-colors">
+                className="h-10 px-3 rounded-xl bg-teal-50 text-sm text-teal-800 font-semibold">
                 + Custom
               </button>
             </>
@@ -1195,12 +1196,7 @@ function planSnapshot(p: IMealPlan): string {
       const meal = p.Meals.find(m => m.MealType === mt);
       return {
         MealType: mt,
-        FoodItems: (meal?.FoodItems ?? []).map(f => ({
-          FoodName:   f.FoodName,
-          PlannedQty: f.PlannedQty,
-          Unit:       f.Unit,
-          SortOrder:  f.SortOrder,
-        })),
+        FoodItems: meal?.FoodItems ?? [],
       };
     }),
   });
@@ -1213,7 +1209,7 @@ function planSnapshot(p: IMealPlan): string {
 export default function AdminMealPlanPage() {
   const { user } = useAuth();
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
-  const [selectedDate,   setSelectedDate]   = useState<string>(todayStr());
+  const [selectedDate, setSelectedDate] = useState<string>(window.history.state?.usr?.plannerDate ?? todayStr());
   const [plan,      setPlan]      = useState<IMealPlan | null>(null);
   const [isNewPlan, setIsNewPlan] = useState(true);
   const [viewMode,  setViewMode]  = useState(false);
@@ -1272,7 +1268,7 @@ export default function AdminMealPlanPage() {
   }, [foodCategoryData]);
 
   // ── client list ───────────────────────────────────────────────
-  const { data: clientList = [] } = useQuery<IUser[]>({
+  const { data: clientList = [], isLoading: loadingClients, isError: clientsError, refetch: reloadClients } = useQuery<IUser[]>({
     queryKey: ["coach-userlist-mealplan", user?.info?.EmailID],
     queryFn: () => getUserListForACoach(null).then((res: unknown) => {
       const r = res as { data: { data: IUser[] } };
@@ -1281,30 +1277,33 @@ export default function AdminMealPlanPage() {
   });
 
   // ── meal plan templates (coach-defined, client-independent) ───
-  const { data: templatesRes, refetch: refetchTemplates } = useQuery({
-    queryKey: ["meal-plan-templates"],
-    queryFn: () => getMealPlanTemplates(),
+  const { data: templates = [], refetch: refetchTemplates, isError: templateError } = useQuery<IMealPlanTemplate[]>({
+    queryKey: ["meal-plan-templates", user?.info?.EmailID],
+    queryFn: async () => {
+      const res = await getMealPlanTemplates() as {data:{data:IMealPlanTemplate[]}};
+      if (!Array.isArray(res.data?.data)) throw Error("Templates unavailable");
+      return res.data.data;
+    },
     staleTime: 300_000,
   });
-  const templates: IMealPlanTemplate[] = (templatesRes as any)?.data?.data ?? [];
 
-  // ── TEST: default to Devu Mani ───────────────────────────────
+  // Only preselect clients in the signed-in coach's active roster.
   useEffect(() => {
     if (clientList.length > 0 && selectedUserId === null) {
-      const devu = clientList.find(c =>
-        `${c.FirstName} ${c.LastName}`.toLowerCase().includes("devu")
-      );
-      if (devu?.IdUser) { setSelectedUserId(devu.IdUser); setCopyTargetUserId(devu.IdUser); }
+      const requested = clientList.find(c => c.IdUser === window.history.state?.usr?.selectedUserID);
+      if (requested?.IdUser) { setSelectedUserId(requested.IdUser); setCopyTargetUserId(requested.IdUser); }
     }
   }, [clientList]);
 
   // ── plan for selected client + date ──────────────────────────
-  const { data: fetchedPlan, isLoading: planLoading } = useQuery({
+  const { data: fetchedPlan, isLoading: planLoading, isError: planError, refetch: reloadPlan } = useQuery({
     queryKey: ["meal-plan-admin", selectedUserId, selectedDate],
+    refetchOnWindowFocus: false,
     enabled: !!selectedUserId && !!selectedDate,
     queryFn: async () => {
       const res = await getMealPlansForClient({ IdUser: selectedUserId!, AssignedDate: selectedDate }) as { data: { data: IMealPlan[] } };
-      const plans = res.data?.data ?? [];
+      if (!Array.isArray(res.data?.data)) throw Error("Plan unavailable");
+      const plans = res.data.data;
       return plans.length > 0 ? plans[0] : null;
     },
   });
@@ -1317,7 +1316,7 @@ export default function AdminMealPlanPage() {
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await getMealLogsForClient({ IdUser: selectedUserId!, LogDate: selectedDate }) as { data: { data: IMealLog[] } };
-      return res.data?.data ?? [];
+      return Array.isArray(res.data?.data) ? res.data.data : [];
     },
   });
 
@@ -1334,7 +1333,7 @@ export default function AdminMealPlanPage() {
     refetchOnWindowFocus: true,
     queryFn: async () => {
       const res = await getExtraFoodLogsForClient({ IdUser: selectedUserId!, LogDate: selectedDate }) as { data: { data: IExtraFoodLog[] } };
-      return res.data?.data ?? [];
+      return Array.isArray(res.data?.data) ? res.data.data : [];
     },
   });
 
@@ -1602,6 +1601,7 @@ export default function AdminMealPlanPage() {
         };
       }),
     };
+    if (hasChanges && !window.confirm("Replace your unsaved changes with this template?")) return;
     applyTemplateMutation.mutate(newPlan);
   };
 
@@ -1660,10 +1660,10 @@ export default function AdminMealPlanPage() {
 
   const hasChanges = React.useMemo(() => {
     if (!plan) return false;
-    if (isNewPlan) return plan.Meals.some(m => m.FoodItems.length > 0);
+    if (isNewPlan) return planSnapshot(plan) !== planSnapshot(createBlankPlan(plan.IdUser, selectedDate));
     if (!savedSnapshot) return true;
     return planSnapshot(plan) !== savedSnapshot;
-  }, [plan, isNewPlan, savedSnapshot]);
+  }, [plan, isNewPlan, savedSnapshot, selectedDate]);
 
   const selectedClient = clientList.find(c => c.IdUser === selectedUserId);
   const hasEndDate     = !!plan?.EndDate;
@@ -1673,12 +1673,12 @@ export default function AdminMealPlanPage() {
   const [, navigate] = useLocation();
 
   const guardedNavigate = (action: () => void) => {
-    if (hasChanges && !isNewPlan) { setUnsavedGuard({ action }); return; }
+    if (hasChanges) { setUnsavedGuard({ action }); return; }
     action();
   };
 
   const handleNavAttempt = (href: string): boolean => {
-    if (hasChanges && !isNewPlan) {
+    if (hasChanges) {
       setUnsavedGuard({ action: () => navigate(href) });
       return false; // block the Link
     }
@@ -1689,58 +1689,37 @@ export default function AdminMealPlanPage() {
   const shiftDate = (days: number) =>
     guardedNavigate(() => setSelectedDate(moment(selectedDate, "DD-MM-YYYY").add(days, "days").format("DD-MM-YYYY")));
   const isToday = selectedDate === todayStr();
+  const pickClient = (id:number) => {
+    setSettingsOpen(false);
+    setSelectedUserId(id);
+    setCopyTargetUserId(id);
+    setPlan(null);
+    setViewMode(false);
+  };
+  const foodCount = plan?.Meals.reduce((total,m)=>total+m.FoodItems.length,0) ?? 0;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden bg-gray-50">
+    <div className="cp-page cp-meals">
 
       {/* ══════════════════════════════════════════════════════════
           HEADER
       ══════════════════════════════════════════════════════════ */}
-      <AdminPageHeader title="Meal Plans" subtitle="FitwithPK Admin" right={
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setTemplatesOpen(true)}
-            className="p-2 rounded-full bg-white/10 text-white/80 hover:bg-white/20 transition-colors"
-            title="Meal Plan Templates"
-          >
-            <LayoutGrid className="h-4 w-4" />
-          </button>
-          {plan && !isNewPlan && (
-            <button
-              onClick={() => guardedNavigate(() => setViewMode(v => !v))}
-              className={`flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-full border transition-colors ${
-                viewMode ? "bg-white/30 border-white/40 text-white" : "bg-white/10 border-white/20 text-white/80"
-              }`}
-            >
-              {viewMode ? <><Edit3 className="h-3 w-3" />Edit</> : <><Eye className="h-3 w-3" />Progress</>}
+      <header className="cp-header">
+        <div className="cp-title">
+          <h1><UtensilsCrossed size={21}/> Meals</h1>
+          {selectedUserId && clientQueries.length>0 && (
+            <button aria-label="Client questions" onClick={()=>setQaOpen(true)}>
+              <MessageCircle size={16}/>{clientQueries.filter(q=>!q.Answer).length || ""}
             </button>
           )}
-          {plan && !viewMode && (
-            <button
-              onClick={() => setSettingsOpen(s => !s)}
-              className={`p-2 rounded-full transition-colors ${settingsOpen ? "bg-white/30 text-white" : "bg-white/10 text-white/80 hover:bg-white/20"}`}
-            >
-              <Settings2 className="h-4 w-4" />
-            </button>
-          )}
+          <button onClick={()=>templateError ? refetchTemplates() : setTemplatesOpen(true)}><LayoutGrid size={15}/>{templateError?"Retry templates":"Templates"}</button>
+          {plan && !isNewPlan && <button onClick={()=>guardedNavigate(()=>setViewMode(v=>!v))}>
+            {viewMode?<><Edit3 size={15}/>Edit</>:<><Eye size={15}/>Progress</>}
+          </button>}
         </div>
-      } />
-
-      {/* client selector + date navigation */}
-      <div className="bg-white border-b border-gray-100 px-4 pt-3 pb-0">
-        {/* client selector */}
-        <div className="relative mb-3">
-          <select
-            className="w-full h-9 rounded-xl border border-gray-200 bg-gray-50 text-sm pl-3 pr-10 text-gray-800 font-medium appearance-none"
-            value={selectedUserId ?? ""}
-            onChange={e => { const id = e.target.value ? Number(e.target.value) : null; setSelectedUserId(id); setCopyTargetUserId(id); }}
-          >
-            <option value="">— Select a client —</option>
-            {clientList.map(c => <option key={c.IdUser} value={c.IdUser}>{c.FirstName} {c.LastName}</option>)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-        </div>
-
+        <PlannerClient meals selected={selectedUserId} clients={clientList} onPick={pickClient} date={selectedDate} guard={guardedNavigate}/>
+      </header>
+      {selectedUserId && <div className="cp-date px-4 pt-3">
         {/* date navigation strip */}
         <div className="pb-3">
           <div className="flex items-center gap-2">
@@ -1752,7 +1731,7 @@ export default function AdminMealPlanPage() {
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    onClick={() => setCalendarOpen(o => !o)}
+
                     className="w-full h-9 rounded-xl border border-gray-200 bg-gray-50 text-sm text-center font-semibold text-gray-800 px-3 flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors">
                     <CalendarDays className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
                     {moment(selectedDate, "DD-MM-YYYY").format("ddd, MMM D YYYY")}
@@ -1787,14 +1766,10 @@ export default function AdminMealPlanPage() {
             </button>
           )}
         </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════
-          SETTINGS PANEL (collapsible, slides in below header)
-      ══════════════════════════════════════════════════════════ */}
+      </div>}
       {settingsOpen && plan && !viewMode && (
-        <div className="bg-white border-b border-gray-100 px-4 py-4 space-y-3">
-          <p className="text-xs font-bold text-gray-500 uppercase tracking-wide">Plan Settings</p>
+        <div className="cp-settings bg-white border-b border-gray-100 px-4 py-4 space-y-3">
+          <div className="flex justify-between items-center"><strong>Plan settings</strong><button className="text-teal-700 font-semibold" onClick={()=>setSettingsOpen(false)}>Done</button></div>
 
           <Input
             value={plan.PlanName}
@@ -1879,15 +1854,13 @@ export default function AdminMealPlanPage() {
       <main className="flex-1 overflow-y-auto pb-36">
 
         {!selectedUserId ? (
-          /* ── no client selected ── */
-          <div className="flex flex-col items-center justify-center py-24 px-8 text-center">
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-orange-100 to-amber-100 flex items-center justify-center mb-5 shadow-sm">
-              <UtensilsCrossed className="h-10 w-10 text-orange-400" />
-            </div>
-            <p className="text-base font-bold text-gray-700">Choose a client first</p>
-            <p className="text-sm text-gray-400 mt-1">Select a client above to create or view their meal plan</p>
+          <div className="cp-start">
+            <h2>Choose a client</h2>
+            <p>Build a daily diet, assign a template or review food logs.</p>
+            <ClientDirectory clients={clientList} onPick={pickClient} loading={loadingClients} error={clientsError} retry={()=>reloadClients()}/>
           </div>
-
+        ) : planError ? (
+          <button className="p-5" onClick={()=>reloadPlan()}>Unable to load meals. Retry</button>
         ) : planLoading ? (
           /* ── loading ── */
           <div className="flex items-center justify-center py-20">
@@ -1897,28 +1870,18 @@ export default function AdminMealPlanPage() {
         ) : plan ? (
           <div className="px-4 pt-4 space-y-3">
 
-            {/* ── status + macros bar ── */}
-            <div className="bg-white rounded-2xl border border-gray-100 px-4 py-3 flex items-center justify-center gap-3">
-              {/* plan status */}
-              <div className={`flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full ${
-                isNewPlan ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"
-              }`}>
-                {isNewPlan ? "✦ New" : "✓ Saved"}
-              </div>
-              {plan.EndDate && (
-                <div className="flex items-center gap-1 text-[11px] text-orange-600 bg-orange-50 px-2 py-1 rounded-full font-semibold">
-                  <Repeat2 className="h-3 w-3" />
-                  until {moment(plan.EndDate, "DD-MM-YYYY").format("MMM D")}
-                </div>
-              )}
-              {adherence && (
-                <div className={`flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                  adherence.pct >= 80 ? "bg-green-100 text-green-700" : adherence.pct >= 50 ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"
-                }`}>
-                  {adherence.pct}% adherence
-                </div>
-              )}
-            </div>
+            <section className="cp-summary">
+              <small>{viewMode?"Food log":hasChanges?"Unsaved changes":isNewPlan?"New diet plan":"Saved plan"}</small>
+              <h2>{plan.PlanName || "Daily meal plan"}</h2>
+              <p>{foodCount} foods · {plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} meals planned
+                {plan.EndDate && " · Until "+moment(plan.EndDate,"DD-MM-YYYY").format("D MMM")}
+                {adherence && " · "+adherence.pct+"% adherence"}
+              </p>
+              {!viewMode && <div className="cp-actions">
+                <button onClick={()=>setSettingsOpen(s=>!s)} aria-expanded={settingsOpen}><Settings2 size={16}/> Plan & repeat</button>
+                {!nutritionTarget && <button onClick={openTargetDialog}>Set targets</button>}
+              </div>}
+            </section>
 
             {/* ── calorie / macro target vs plan (when the coach has set one) ── */}
             {nutritionTarget && targetGrams && (() => {
@@ -1999,20 +1962,10 @@ export default function AdminMealPlanPage() {
               </div>
             )}
 
-            {/* ── nudge: no calorie target set for this client ── */}
-            {!nutritionTarget && !viewMode && (
-              <button
-                onClick={openTargetDialog}
-                className="w-full text-[11px] font-semibold text-orange-500 hover:text-orange-600 py-1.5"
-              >
-                + Set a calorie &amp; macro target for this client
-              </button>
-            )}
-
             {/* ── meal cards ── */}
             {MEAL_TYPES.map(mt => (
               <MealCard
-                key={mt}
+                key={[selectedUserId,selectedDate,mt].join("-")}
                 mealType={mt}
                 foodItems={plan.Meals.find(m => m.MealType === mt)?.FoodItems ?? []}
                 logs={logsForMeal(mt)}
@@ -2032,21 +1985,6 @@ export default function AdminMealPlanPage() {
         ) : null}
 
       </main>
-
-      {/* ── Floating chat FAB ─────────────────────────────────────── */}
-      {selectedUserId && selectedDate && clientQueries.length > 0 && (
-        <button
-          onClick={() => setQaOpen(o => !o)}
-          className="fixed bottom-20 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95"
-        >
-          <MessageCircle className="h-6 w-6 text-white" />
-          {clientQueries.filter(q => !q.Answer).length > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-              {clientQueries.filter(q => !q.Answer).length}
-            </span>
-          )}
-        </button>
-      )}
 
       {/* ── Client Q&A slide-up drawer ────────────────────────────── */}
       {qaOpen && (
@@ -2154,7 +2092,7 @@ export default function AdminMealPlanPage() {
           <button
             onClick={handleSave}
             disabled={saveMutation.isPending || createSingleDayMutation.isPending || !hasChanges}
-            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-200 transition-all active:scale-[0.98]"
+            className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-800 to-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-[0.98]"
           >
             {saveMutation.isPending
               ? <><span className="h-4 w-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Saving…</>

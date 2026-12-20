@@ -21,7 +21,7 @@ export default function ClientProfileScreen() {
   const location = useLocation();
   const selectedUserID = location.state?.selectedUserID;
 
-  const [showPlanForm, setShowPlanForm] = useState(false);
+  const [showPlanForm, setShowPlanForm] = useState(Boolean(location.state?.managePlan));
   const [planForm, setPlanForm] = useState({ PlanName: '', Price: '', StartDate: '', EndDate: '' });
   const queryClient = useQueryClient();
 
@@ -55,6 +55,7 @@ export default function ClientProfileScreen() {
     mutationFn: (data: Parameters<typeof setCoachingPlan>[0]) => setCoachingPlan(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`subscription_date_${selectedUserID}`] });
+      queryClient.invalidateQueries({ queryKey: ["coach-userlist"] });
       setShowPlanForm(false);
       setPlanForm({ PlanName: '', Price: '', StartDate: '', EndDate: '' });
       toast.success('Coaching plan saved!');
