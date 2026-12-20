@@ -4,6 +4,7 @@ export interface ILoginUserData {
 }
 
 export interface Info {
+    IdUser?: number
     EmailID: string
     FirstName: string
     LastName: string

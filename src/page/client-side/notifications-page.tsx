@@ -1,3 +1,4 @@
+import { deviceSilentMode } from "../../lib/notif-idb";
 import React from "react";
 import { Bell, Trash2 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -66,6 +67,12 @@ export function NotificationsPanel({ onNavigate }: { onNavigate?: (url: string) 
   // Mark all read when panel mounts
   React.useEffect(() => { markAllRead(); }, []);
 
+  const [silent, setSilent] = React.useState<boolean>();
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => {
+    deviceSilentMode().then(setSilent).catch(() => setFailed(true));
+  }, []);
+
   const newNotifs = notifications.filter(isNew);
   const earlierNotifs = notifications.filter(n => !isNew(n));
 
@@ -85,6 +92,17 @@ export function NotificationsPanel({ onNavigate }: { onNavigate?: (url: string) 
             </button>
           )}
         </div>
+        <label className="flex items-center justify-between gap-3 pb-3 text-sm dark:text-gray-100">
+          Silence push alerts on this device
+          <input type="checkbox" checked={silent ?? false} disabled={silent === undefined}
+            onChange={async event => {
+              const next = event.target.checked;
+              setSilent(undefined);
+              try { setSilent(await deviceSilentMode(next)); setFailed(false); }
+              catch { setSilent(!next); setFailed(true); }
+            }} />
+        </label>
+        {failed && <p role="alert">Couldn’t access notification settings.</p>}
       </header>
 
       <div className="flex-1 overflow-y-auto">

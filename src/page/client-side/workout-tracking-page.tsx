@@ -1,3 +1,5 @@
+import { usePendingLogs } from "../../hooks/use-pending-logs";
+import { mergeEntries, requireSaved } from "../../lib/tracking";
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -1302,13 +1304,17 @@ export default function WorkoutTrackingPage() {
     [workouts]
   );
 
-  const { data: setLogsRes, refetch: refetchSetLogs } = useQuery({
+  const { data: setLogsRes } = useQuery({
     queryKey: ["my-set-logs", selectedDate],
     queryFn: () => getSetLogsForDate({ LogDate: selectedDate }),
     enabled: !!user,
     staleTime: 30_000,
   });
-  const allSetLogs: ISetLog[] = Array.isArray(setLogsRes?.data?.data) ? setLogsRes.data.data : [];
+  const drafts = usePendingLogs<ISetLog>("set", logSet);
+  const allSetLogs = mergeEntries<ISetLog>(
+    Array.isArray(setLogsRes?.data?.data) ? setLogsRes.data.data : [],
+    drafts.pending.filter(row => row.LogDate === selectedDate)
+  );
 
   const { data: historyRes } = useQuery({
     queryKey: ["my-workout-history"],
@@ -1321,20 +1327,27 @@ export default function WorkoutTrackingPage() {
 
   // ── Mutations ────────────────────────────────────────────────────
 
-  const invalidateSetLogs = () => refetchSetLogs();
+  const invalidateSetLogs = (date = selectedDate) => {
+    queryClient.invalidateQueries({ queryKey: ["my-set-logs", date] });
+    queryClient.invalidateQueries({ queryKey: ["home-today-set-logs", date] });
+    queryClient.invalidateQueries({ queryKey: ["my-workout-history"] });
+  };
 
   const logSetMut = useMutation({
-    mutationFn: logSet,
-    onSuccess: () => {
-      invalidateSetLogs();
+    networkMode: "always",
+    scope: { id: "client-set-log" },
+    mutationFn: drafts.save,
+    onSuccess: (saved, log) => {
       setLogSheet(null);
+      if (!saved) return;
+      invalidateSetLogs(log.LogDate);
       toast.success("Set logged!");
     },
     onError: () => toast.error("Failed to log"),
   });
 
   const deleteSetMut = useMutation({
-    mutationFn: deleteSetLog,
+    mutationFn: (row: { IdSetLog: number }) => deleteSetLog(row).then(requireSaved),
     onSuccess: () => { invalidateSetLogs(); toast.success("Set removed"); },
     onError: () => toast.error("Failed to remove"),
   });
@@ -1434,7 +1447,7 @@ export default function WorkoutTrackingPage() {
     logSetMut.mutate({
       IdExercise:    ex.IdExercise!,
       IdWorkout:     wk.IdWorkout!,
-      IdUser:        user.info.IsUser,
+      IdUser:        user.info.IdUser,
       LogDate:       selectedDate,
       SetNumber:     nextSetNum,
       RepsCompleted: prev.RepsCompleted,
@@ -1452,6 +1465,10 @@ export default function WorkoutTrackingPage() {
   };
 
   const handleDeleteSet = (setLog: ISetLog) => {
+    if (drafts.pending.some(row => row.LogDate === setLog.LogDate && row.IdExercise === setLog.IdExercise && row.SetNumber === setLog.SetNumber)) {
+      toast("Sync or discard the pending set on the workout page first.");
+      return;
+    }
     if (!setLog.IdSetLog) return;
     deleteSetMut.mutate({ IdSetLog: setLog.IdSetLog });
     setLogSheet(null);
@@ -1465,7 +1482,7 @@ export default function WorkoutTrackingPage() {
       ...(logSheet.existing ?? {}),
       IdExercise:    logSheet.ex.IdExercise!,
       IdWorkout:     wk.IdWorkout!,
-      IdUser:        user.info.IsUser,
+      IdUser:        user.info.IdUser,
       LogDate:       selectedDate,
       SetNumber:     logSheet.setNumber,
       RepsCompleted: reps,
@@ -1482,7 +1499,7 @@ export default function WorkoutTrackingPage() {
       ...(existing ?? {}),
       IdExercise:    ex.IdExercise!,
       IdWorkout:     guidedWorkout.IdWorkout!,
-      IdUser:        user.info.IsUser,
+      IdUser:        user.info.IdUser,
       LogDate:       selectedDate,
       SetNumber:     setNumber,
       RepsCompleted: reps,
@@ -1596,6 +1613,7 @@ export default function WorkoutTrackingPage() {
       </div>
 
       <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
+        {drafts.panel(log => logSetMut.mutate(log), logSetMut.isPending, () => invalidateSetLogs())}
 
         {tab === "today" && (
           <>

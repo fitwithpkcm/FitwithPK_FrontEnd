@@ -1,0 +1,26 @@
+.sleep-entry .sleep-total {font-size:44px;font-weight:700;letter-spacing:-.05em;line-height:1.2;margin:16px 0 3px}
+.sleep-total small {font-size:.64em;color:var(--tone);margin-left:2px}
+.sleep-track,.sleep-mode,.sleep-times,.sleep-adjust,.sleep-hours,.sleep-question {display:flex;align-items:center;gap:10px}
+.sleep-track {color:var(--tone);margin:14px 0 18px}
+.sleep-track>div {flex:1;background:#ffffff16;border-radius:20px}
+.sleep-track i {display:block;height:7px;border-radius:20px;background:linear-gradient(90deg,#8170ff,#dbbeff);box-shadow:0 0 14px #b799ff44}
+.sleep-track svg:last-child {color:#ffd69c}
+.sleep-track:has(.sleep-axis) {margin-bottom:32px}
+.sleep-track>div {position:relative}
+.sleep-axis {position:absolute;inset:10px 0 auto;display:flex;justify-content:space-between;font-size:11px;color:#c5cad7}
+.sleep-mode {padding:4px;background:#080e14;border-radius:14px;gap:0}
+.sleep-mode button,.sleep-adjust button {flex:1;color:#bcc7d0}
+.sleep-mode button[aria-pressed=true] {background:#302b41;color:#e3d8ff}
+.sleep-times {margin-top:12px;text-align:left}
+.sleep-times label,.sleep-hours {min-width:0;flex:1;font-size:12px;color:#c5cad7}
+.sleep-times input,.sleep-hours input {display:block;width:100%;min-width:0;background:#ffffff08;border:1px solid #ffffff25;border-radius:12px;padding:10px 6px;font-size:16px;font-weight:600;min-height:46px;color:white;color-scheme:dark;margin-top:5px}
+.sleep-hours {justify-content:space-between;margin:8px 0 12px}
+.sleep-hours input {width:50%;text-align:center}
+.sleep-adjust {margin-top:7px}
+.sleep-adjust button {background:var(--tint);color:#e1d4ff}
+.sleep-question {margin:19px 0 10px;font-size:14px;font-weight:600;justify-content:space-between}
+.sleep-question small {color:#a5afb8;font-weight:400}
+.sleep-quality {margin-bottom:20px;gap:5px}
+.sleep-entry fieldset .sleep-quality button {flex-direction:column;font-size:11px;gap:5px;padding:10px 0;min-width:0}
+.sleep-quality svg {color:var(--tone)}
+@media(max-width:365px){.sleep-entry fieldset .sleep-quality button {font-size:10px}.sleep-times input {font-size:14px}}

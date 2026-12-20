@@ -10,6 +10,7 @@ export interface IDailyStats {
   WorkOut?: 0|1|2|3|4|5,//alternative added for WorkOut_Follow becuase of sql query
   Weight?: number,
   Sleep?: number,
+  SleepDetails?: import("../lib/sleep").SleepDetails | null,
   Notes?: string
   IdUser?: number,
   WeekDay?: string;

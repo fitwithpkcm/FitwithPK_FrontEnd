@@ -1,3 +1,5 @@
+import { usePendingLogs } from "../../hooks/use-pending-logs";
+import { mergeEntries, requireSaved } from "../../lib/tracking";
 "use client";
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
@@ -470,7 +472,7 @@ export default function MealTrackingPage() {
     return map;
   }, [foodCategoryData]);
 
-  const { data: logsRaw = [], isLoading: logsLoading } = useQuery<IMealLog[]>({
+  const { data: logsRaw, isLoading: logsLoading } = useQuery<IMealLog[]>({
     queryKey: ["my-meal-logs", selectedDate],
     enabled: !!rawPlan,
     queryFn: async () => {
@@ -491,19 +493,18 @@ export default function MealTrackingPage() {
     },
   });
 
+  const drafts = usePendingLogs<IMealLog>("meal", logFoodConsumption);
+  const queued = drafts.pending.filter(row => row.LogDate === selectedDate && row.IdMealPlan === rawPlan?.IdMealPlan);
+
   // merge server logs with local overrides
   useEffect(() => {
-    if (logsRaw.length > 0) {
-      const m = new Map<number, IMealLog>();
-      logsRaw.forEach(l => m.set(l.IdFoodItem, l));
-      setLocalLogs(m);
-    }
-  }, [logsRaw]);
+    setLocalLogs(new Map((logsRaw ?? []).map(row => [row.IdFoodItem, row])));
+  }, [logsRaw, selectedDate]);
 
   // compute merged plan
   const mergedPlan: IMealPlanWithLogs | null =
     rawPlan
-      ? mergePlanWithLogs(rawPlan, Array.from(localLogs.values()))
+      ? mergePlanWithLogs(rawPlan, mergeEntries(Array.from(localLogs.values()), queued))
       : null;
 
   // ── coach-set daily calorie / macro target ───────────────────
@@ -582,16 +583,31 @@ export default function MealTrackingPage() {
   }, [selectedDate]);
 
   const logMutation = useMutation({
-    mutationFn: (log: IMealLog) => logFoodConsumption(log),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["my-meal-logs", selectedDate] });
+    networkMode: "always",
+    scope: { id: "client-meal-log" },
+    mutationFn: drafts.save,
+    onSettled: (_result, _error, log) => {
+      setSavingIds(prev => {
+        const next = new Set(prev);
+        next.delete(log.IdFoodItem);
+        return next;
+      });
+    },
+    onSuccess: (saved, log) => {
+      if (!saved) return;
+      queryClient.invalidateQueries({ queryKey: ["my-meal-logs", log.LogDate] });
+      if (log.LogDate !== selectedDate) return;
       if (mergedPlan) {
         const completedCount = mergedPlan.mealsWithLogs.reduce((s, m) => s + m.completedCount, 0);
         const totalCount = mergedPlan.mealsWithLogs.reduce((s, m) => s + m.totalCount, 0);
         syncDietFollow(completedCount, totalCount, extraFoodLogs.length);
       }
     },
-    onError: (e: Error) => toast.error(`Save failed: ${e.message}`),
+    onError: (e: Error, log) => {
+      if (log.LogDate === selectedDate) setLocalLogs(new Map((logsRaw ?? []).map(row => [row.IdFoodItem, row])));
+      queryClient.invalidateQueries({ queryKey: ["my-meal-logs", log.LogDate] });
+      toast.error("Save failed: " + e.message);
+    },
   });
 
   const markAllMutation = useMutation({
@@ -625,7 +641,7 @@ export default function MealTrackingPage() {
       });
 
       try {
-        await Promise.all(logs.map(l => logFoodConsumption(l)));
+        await Promise.all(logs.map(l => logFoodConsumption(l).then(requireSaved)));
       } finally {
         setSavingIds(prev => {
           const next = new Set(prev);
@@ -644,7 +660,11 @@ export default function MealTrackingPage() {
         syncDietFollow(totalCount, totalCount, extraFoodLogs.length);
       }
     },
-    onError: (e: Error) => toast.error(`Failed to mark all complete: ${e.message}`),
+    onError: (e: Error) => {
+      setLocalLogs(new Map((logsRaw ?? []).map(row => [row.IdFoodItem, row])));
+      queryClient.invalidateQueries({ queryKey: ["my-meal-logs", selectedDate] });
+      toast.error("Some meals could not be saved: " + e.message);
+    },
   });
 
   const resetExtraFoodForm = () => {
@@ -709,7 +729,7 @@ export default function MealTrackingPage() {
     }
 
     const newIsConsumed: 0 | 1 = item.isConsumed ? 0 : 1;
-    const existingLog = localLogs.get(item.IdFoodItem);
+    const existingLog = queued.find(row => row.IdFoodItem === item.IdFoodItem) ?? localLogs.get(item.IdFoodItem);
 
     const newLog: IMealLog = {
       ...(existingLog ?? {}),
@@ -726,33 +746,29 @@ export default function MealTrackingPage() {
 
     // fire mutation
     setSavingIds(prev => new Set(prev).add(item.IdFoodItem!));
-    logMutation.mutate(newLog, {
-      onSettled: () => {
-        setSavingIds(prev => {
-          const n = new Set(prev);
-          n.delete(item.IdFoodItem!);
-          return n;
-        });
-      },
-    });
-  }, [rawPlan, selectedDate, localLogs, logMutation]);
+    logMutation.mutate(newLog);
+  }, [rawPlan, selectedDate, localLogs, queued, logMutation]);
 
   const handleMarkAllComplete = useCallback(() => {
     if (moment(selectedDate, "DD-MM-YYYY").isAfter(moment().startOf("day"), "day")) {
       toast.error("You can't mark meals for future days");
       return;
     }
+    if (queued.length || !navigator.onLine) {
+      toast("Log individual items offline. Sync pending meals before marking all complete.");
+      return;
+    }
     markAllMutation.mutate();
-  }, [selectedDate, markAllMutation]);
+  }, [selectedDate, markAllMutation, queued.length]);
 
   const handleQtyChange = useCallback((item: IMealFoodItemWithLog, qty: number) => {
     if (!rawPlan?.IdMealPlan || item.IdFoodItem == null) return;
-    const existing = localLogs.get(item.IdFoodItem);
+    const existing = queued.find(row => row.IdFoodItem === item.IdFoodItem) ?? localLogs.get(item.IdFoodItem);
     if (!existing) return;
     const updated: IMealLog = { ...existing, ConsumedQty: qty };
     setLocalLogs(prev => new Map(prev).set(item.IdFoodItem!, updated));
     logMutation.mutate(updated);
-  }, [rawPlan, selectedDate, localLogs, logMutation]);
+  }, [rawPlan, selectedDate, localLogs, queued, logMutation]);
 
   const handleNotesOpen = (item: IMealFoodItemWithLog) => {
     setNotesItem(item);
@@ -761,7 +777,7 @@ export default function MealTrackingPage() {
 
   const handleNotesSave = () => {
     if (!notesItem || !rawPlan?.IdMealPlan || notesItem.IdFoodItem == null) return;
-    const existing = localLogs.get(notesItem.IdFoodItem);
+    const existing = queued.find(row => row.IdFoodItem === notesItem.IdFoodItem) ?? localLogs.get(notesItem.IdFoodItem);
     const updated: IMealLog = {
       ...(existing ?? {
         IdFoodItem: notesItem.IdFoodItem,
@@ -773,8 +789,7 @@ export default function MealTrackingPage() {
       Notes: notesText,
     };
     setLocalLogs(prev => new Map(prev).set(notesItem.IdFoodItem!, updated));
-    logMutation.mutate(updated);
-    toast.success("Note saved");
+    logMutation.mutate(updated, { onSuccess: saved => { if (saved) toast.success("Note saved"); } });
     setNotesItem(null);
   };
 
@@ -921,6 +936,10 @@ export default function MealTrackingPage() {
       </header>
 
       <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
+        {drafts.panel(log => logMutation.mutate(log), logMutation.isPending, () => {
+          setLocalLogs(new Map((logsRaw ?? []).map(row => [row.IdFoodItem, row])));
+          queryClient.invalidateQueries({ queryKey: ["my-meal-logs"] });
+        })}
 
         {/* loading */}
         {isLoading && (

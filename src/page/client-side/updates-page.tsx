@@ -1,3 +1,4 @@
+import { weeklyDraft, weeklyFields, previousWeek, type WeeklyDraft } from "../../lib/weeklyDraft";
 import React, { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -28,231 +29,19 @@ import GraphDataChart from "../admin-side/AdminProgressWeeklyChart";
 
 import { IBodyMeasurement } from '../../interface/IBodyMeasurement'
 
-// ─── Sleep Clock ────────────────────────────────────────────────────────────
-function SleepClock({ value, onChange }: { value: number; onChange: (h: number) => void }) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dragging = useRef<'start' | 'end' | null>(null);
-  const cx = 100, cy = 100, R = 80;
-
-  // Digital time state – bedtime default 10 PM, wake default 6 AM
-  const [bedtime, setBedtime] = useState('22:00');
-  const [waketime, setWaketime] = useState('06:00');
-
-  const snap = (h: number) => Math.round(h * 2) / 2;
-
-  // Minutes since midnight
-  const toMins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-  const minsToTime = (m: number) => {
-    const total = ((m % 1440) + 1440) % 1440;
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-  };
-  const fmt12 = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    const ampm = h < 12 ? 'AM' : 'PM';
-    const h12 = h % 12 || 12;
-    return `${h12}:${String(m).padStart(2, '0')} ${ampm}`;
-  };
-
-  const durationFromTimes = (bed: string, wake: string) => {
-    let diff = toMins(wake) - toMins(bed);
-    if (diff <= 0) diff += 1440;
-    return snap(Math.min(12, diff / 60));
-  };
-
-  // angle on the 12-h clock face for a given time string
-  const timeToAngle = (t: string) => {
-    const [h, m] = t.split(':').map(Number);
-    return ((h % 12) / 12 + m / 720) * 360;
-  };
-
-  const startAngle = timeToAngle(bedtime);
-  const spanDeg   = (value / 12) * 360;
-  const endAngle  = (startAngle + spanDeg) % 360;
-
-  const polarToXY = (angleDeg: number) => {
-    const a = ((angleDeg - 90) * Math.PI) / 180;
-    return { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) };
-  };
-
-  const buildArc = () => {
-    if (value <= 0) return '';
-    if (spanDeg >= 359.9) {
-      const s = polarToXY(startAngle);
-      return `M ${s.x} ${s.y} A ${R} ${R} 0 1 1 ${s.x - 0.001} ${s.y}`;
-    }
-    const start = polarToXY(startAngle);
-    const end   = polarToXY(endAngle);
-    return `M ${start.x} ${start.y} A ${R} ${R} 0 ${spanDeg > 180 ? 1 : 0} 1 ${end.x} ${end.y}`;
-  };
-
-  const angleFromSVG = (e: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) => {
-    const svg = svgRef.current;
-    if (!svg) return 0;
-    const rect = svg.getBoundingClientRect();
-    const pt = 'touches' in e ? e.touches[0] : (e as MouseEvent);
-    const mx = (pt.clientX - rect.left) * (200 / rect.width) - cx;
-    const my = (pt.clientY - rect.top) * (200 / rect.height) - cy;
-    let deg = (Math.atan2(my, mx) * 180) / Math.PI + 90;
-    if (deg < 0) deg += 360;
-    return deg;
-  };
-
-  const angleToMins = (ang: number) => Math.round((ang / 360) * 12 * 60 / 30) * 30; // snap to 30 min
-
-  const handleDrag = (e: MouseEvent | TouchEvent) => {
-    if (!dragging.current) return;
-    e.preventDefault();
-    const ang = angleFromSVG(e);
-    const dragMins = angleToMins(ang);
-
-    if (dragging.current === 'start') {
-      // drag start: keep duration, shift bedtime. Preserve AM/PM from current bedtime.
-      const curBedH = parseInt(bedtime.split(':')[0]);
-      const isPM = curBedH >= 12;
-      const newH = Math.floor(dragMins / 60) % 12 + (isPM ? 12 : 0);
-      const newM = dragMins % 60;
-      const newBed = `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`;
-      setBedtime(newBed);
-      // update wake to keep same duration
-      const wakeMins = toMins(newBed) + value * 60;
-      setWaketime(minsToTime(wakeMins));
-    } else {
-      // drag end: change wake time → update duration
-      const curBedH = parseInt(bedtime.split(':')[0]);
-      const isPM_wake = curBedH >= 12 ? false : false; // wake could be AM
-      const wakeH = Math.floor(dragMins / 60) % 12;
-      const newWakeH = wakeH < (parseInt(bedtime.split(':')[0]) % 12) ? wakeH : wakeH;
-      const newWake = `${String(newWakeH).padStart(2, '0')}:${String(dragMins % 60).padStart(2, '0')}`;
-      const newWakeFull = minsToTime(toMins(bedtime) + ((dragMins / 60) / 12) * 720);
-      setWaketime(newWakeFull);
-      const dur = durationFromTimes(bedtime, newWakeFull);
-      onChange(dur);
-    }
-  };
-
-  const startHandleDrag = (handle: 'start' | 'end') => (e: React.MouseEvent | React.TouchEvent) => {
-    e.stopPropagation();
-    dragging.current = handle;
-  };
-
-  useEffect(() => {
-    const stop = () => { dragging.current = null; };
-    window.addEventListener('mousemove', handleDrag);
-    window.addEventListener('mouseup', stop);
-    window.addEventListener('touchmove', handleDrag, { passive: false });
-    window.addEventListener('touchend', stop);
-    return () => {
-      window.removeEventListener('mousemove', handleDrag);
-      window.removeEventListener('mouseup', stop);
-      window.removeEventListener('touchmove', handleDrag);
-      window.removeEventListener('touchend', stop);
-    };
-  });
-
-  const onBedtimeChange = (v: string) => {
-    setBedtime(v);
-    const dur = durationFromTimes(v, waketime);
-    onChange(dur);
-  };
-  const onWaketimeChange = (v: string) => {
-    setWaketime(v);
-    const dur = durationFromTimes(bedtime, v);
-    onChange(dur);
-  };
-
-  const startPos = polarToXY(startAngle);
-  const endPos   = polarToXY(endAngle);
-  const displayVal = value % 1 === 0 ? value.toFixed(0) : value.toFixed(1);
-  const qualityLabel = value === 0 ? { label: 'Set your sleep', cls: 'text-gray-400' }
-    : value < 5  ? { label: 'Too little', cls: 'text-red-500' }
-    : value < 7  ? { label: 'Below avg',  cls: 'text-amber-500' }
-    : value <= 9 ? { label: 'Good sleep', cls: 'text-indigo-500' }
-    :              { label: 'Extra rest', cls: 'text-green-600' };
-
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const hour = i + 1;
-    const deg = (hour / 12) * 360;
-    const a = ((deg - 90) * Math.PI) / 180;
-    return {
-      x1: cx + 76 * Math.cos(a), y1: cy + 76 * Math.sin(a),
-      x2: cx + 70 * Math.cos(a), y2: cy + 70 * Math.sin(a),
-      lx: cx + 60 * Math.cos(a), ly: cy + 60 * Math.sin(a),
-      label: hour,
-    };
-  });
-
-  return (
-    <div className="flex flex-col items-center gap-3">
-      {/* Analog clock */}
-      <svg ref={svgRef} viewBox="0 0 200 200" width={220} height={220} className="touch-none select-none">
-        <circle cx={cx} cy={cy} r={R} fill="none" stroke="#e5e7eb" strokeWidth={14} className="dark:stroke-gray-700" />
-        {value > 0 && <path d={buildArc()} fill="none" stroke="#6366f1" strokeWidth={14} strokeLinecap="round" />}
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="#9ca3af" strokeWidth={1.5} />
-            <text x={t.lx} y={t.ly} textAnchor="middle" dominantBaseline="middle" fontSize={9} fill="#9ca3af">{t.label}</text>
-          </g>
-        ))}
-        {/* Start handle */}
-        <circle cx={startPos.x} cy={startPos.y} r={10} fill="white" stroke="#6366f1" strokeWidth={3}
-          className="cursor-grab" onMouseDown={startHandleDrag('start')} onTouchStart={startHandleDrag('start')} />
-        <text x={startPos.x} y={startPos.y + 1} textAnchor="middle" dominantBaseline="middle" fontSize={7} fill="#6366f1" style={{ pointerEvents: 'none' }}>S</text>
-        {/* End handle */}
-        <circle cx={endPos.x} cy={endPos.y} r={10} fill="#6366f1" stroke="white" strokeWidth={2.5}
-          className="cursor-grab" onMouseDown={startHandleDrag('end')} onTouchStart={startHandleDrag('end')} />
-        <text x={endPos.x} y={endPos.y + 1} textAnchor="middle" dominantBaseline="middle" fontSize={7} fill="white" style={{ pointerEvents: 'none' }}>E</text>
-        {/* Center */}
-        <text x={cx} y={cy - 8} textAnchor="middle" fontSize={26} fontWeight={600} fill="currentColor">{displayVal}h</text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fontSize={10} fill="#9ca3af">sleep</text>
-      </svg>
-
-      <span className={`text-xs font-semibold ${qualityLabel.cls}`}>{qualityLabel.label}</span>
-
-      {/* Digital time inputs */}
-      <div className="w-full max-w-xs grid grid-cols-2 gap-3">
-        <div className="flex flex-col items-center gap-1 bg-indigo-50 dark:bg-indigo-950/30 rounded-xl p-3">
-          <span className="text-[10px] font-medium text-indigo-400 uppercase tracking-wide">Bedtime</span>
-          <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300">{fmt12(bedtime)}</span>
-          <input
-            type="time"
-            value={bedtime}
-            onChange={e => onBedtimeChange(e.target.value)}
-            className="w-full text-xs text-center border border-indigo-200 dark:border-indigo-700 rounded-lg px-2 py-1 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-400"
-          />
-        </div>
-        <div className="flex flex-col items-center gap-1 bg-purple-50 dark:bg-purple-950/30 rounded-xl p-3">
-          <span className="text-[10px] font-medium text-purple-400 uppercase tracking-wide">Wake up</span>
-          <span className="text-lg font-bold text-purple-700 dark:text-purple-300">{fmt12(waketime)}</span>
-          <input
-            type="time"
-            value={waketime}
-            onChange={e => onWaketimeChange(e.target.value)}
-            className="w-full text-xs text-center border border-purple-200 dark:border-purple-700 rounded-lg px-2 py-1 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-purple-400"
-          />
-        </div>
-      </div>
-
-      {/* Quick presets */}
-      <div className="grid grid-cols-4 gap-2 w-full max-w-xs">
-        {[5, 6, 7, 8].map(h => (
-          <button key={h} type="button"
-            onClick={() => { onChange(h); setWaketime(minsToTime(toMins(bedtime) + h * 60)); }}
-            className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
-              value === h
-                ? 'bg-indigo-50 border-indigo-400 text-indigo-700 dark:bg-indigo-950 dark:border-indigo-400 dark:text-indigo-300'
-                : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-400'
-            }`}>{h} hrs</button>
-        ))}
-      </div>
-    </div>
-  );
-}
+import { sleepSummary, type SleepDetails } from "../../lib/sleep";
+import { getDietPlan } from "../../services/UpdateServices";
+import SleepEntry from "../../components/checkins/SleepEntry";
+import "./updates.css";
+import { trackerWeek } from "../../lib/checkinSummary";
+import { Copy, Flame } from "lucide-react";
+import { dashboardTargets } from "../../lib/dashboard";
 import moment from 'moment';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../../components/ui/dialog";
 import { IDailyStats } from "../../interface/IDailyUpdates";
-import RatingSmiley from "../../components/ui/rating-smiley";
-import DietAdherenceBadge from "../../components/ui/diet-adherence-badge";
+import { metricValue } from "../../components/checkins/UpdateCards";
+import { isRowComplete } from "../../lib/checkinSummary";
 import { calculatePercentage } from "../../lib/utils";
 
 import { setBaseUrl } from "../../services/HttpService"
@@ -302,24 +91,14 @@ function MeasurementItem({ title, startValue, currentValue, change, progressPerc
 }
 
 export default function UpdatesPage() {
+  const [beforeCopy, setBeforeCopy] = useState<{ values: DailyUpdateFormValues; sleep?: SleepDetails; notes: boolean }>();
   const [showForm, setShowForm] = useState(false);
   const [showMeasurementForm, setShowMeasurementForm] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [lastSaved, setLastSaved] = useState<DailyUpdateFormValues | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingItemId, setEditingItemId] = useState<number | null>(null);
-  const [measurementForm, setMeasurementForm] = useState({
-    Waist: '',
-    Chest: '',
-    BodyHip: '',
-    Weight: '',
-    BodyFat: '',
-    Neck: '',
-    Quadriceps: '',
-    UpperArm: '',
-    Notes:''
-  });
+  const [measurementForm, setMeasurementForm] = useState<WeeklyDraft>(() => weeklyDraft());
+  const [weeklyBackup, setWeeklyBackup] = useState<WeeklyDraft>();
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -331,7 +110,16 @@ export default function UpdatesPage() {
 
   const { theme, setTheme } = useTheme();
 
-  console.log(theme);
+  const [activeView, setActiveView] = useState<"daily" | "weekly">("daily");
+  const dayKey = moment(selectedDate).format("DD-MM-YYYY");
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const [sleepDetails, setSleepDetails] = useState<SleepDetails>();
+  const content = useRef<HTMLElement>(null);
+  const { data: goals = dashboardTargets(null, USER_TARGET.DAILY_TARGET) } = useQuery({
+    queryKey: ["update-goals", user?.info?.IdUser],
+    queryFn: async () => dashboardTargets((await getDietPlan(null)).data.data?.[0]?.Targets, USER_TARGET.DAILY_TARGET),
+    staleTime: 60000,
+  });
 
   // For photo functionality
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -360,13 +148,13 @@ export default function UpdatesPage() {
   }, []);
 
   useEffect(() => {
-    console.log("hello", selectedDate);
+
   }, [selectedDate])
 
   /**
-   * handle file change 
+   * handle file change
    * event used at the time of file upload
-   * important 
+   * important
    */
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files;
@@ -399,7 +187,7 @@ export default function UpdatesPage() {
 
   /**
    * author : basil1112
-   * File upload API call 
+   * File upload API call
    */
   const handleSaveImages = () => {
     if (uploadedImages.length > 0) {
@@ -424,10 +212,15 @@ export default function UpdatesPage() {
 
 
   // Fetch user's body measurements
-  const { data: measurements } = useQuery<IBodyMeasurement[]>({
-    queryKey: ["weekly-updates"],
-    queryFn: () => getWeeklyUpdate({ 'limited': true }).then((res: ApiResponse<IBodyMeasurement[]>) => res.data.data)
+  const { data: measurements, isError: weeklyError, refetch: reloadWeekly } = useQuery<IBodyMeasurement[]>({
+    queryKey: ["weekly-updates", user?.info?.IdUser, "history"],
+    queryFn: async () => {
+      const res = await getWeeklyUpdate({ limited: false });
+      if (!res.data.success || !Array.isArray(res.data.data)) throw new Error("Unable to load weekly measurements");
+      return res.data.data;
+    },
   });
+  const copyWeek = previousWeek(measurements ?? [], selectedDate);
 
   const { data: galleryDetails } = useQuery<IStudentGallery[]>({
     queryKey: ["gallery-updates"],
@@ -436,7 +229,7 @@ export default function UpdatesPage() {
 
   /**
  * author : basil1112
- * fetch daily updates for this weeek 
+ * fetch daily updates for this weeek
  */
   const { data: dailyUpdatesForWeek = [] } = useQuery<IDailyStats[]>({
     queryKey: ["daily-updates-forweek"],
@@ -519,34 +312,7 @@ export default function UpdatesPage() {
 
 
 
-  const { data: currentDayUpdates = [] } = useQuery<IDailyStats[]>({
-    queryKey: ["currentday-updates"],
-    queryFn: async () => {
-      try {
-        const res = await getSingleDayUpdate({ Day: moment(currentDate).format("DD-MM-YYYY") });
-        if (res?.data?.data?.length > 0) {
-          const updates = res.data.data[0];
-          form.reset({
-            Steps: updates.Steps ?? undefined,
-            Water: updates.Water ?? undefined,
-            Weight: updates.Weight ?? undefined,
-            Sleep: updates.Sleep ?? undefined,
-            Diet_Follow: updates.Diet_Follow ?? undefined,
-            WorkOut: updates.WorkOut ?? undefined,
-            Notes:updates.Notes ?? undefined
-          });
-          return [updates]; // Wrap in array to match IDailyStats[]
-        }
-        return []; // Return empty array instead of null
-      } catch (error) {
-        console.error(error);
-        return []; // Return empty array on error
-      }
-    },
-  });
-
-
-  const { mutate: updateMeasurements } = useMutation({
+  const { mutate: updateMeasurements, isPending: weeklySaving, error: weeklyFailure, reset: resetWeeklySave } = useMutation({
     mutationFn: async (formData: FormData) => {
       const res = await weeklyUpdate(formData);
       if (!res.data?.success) {
@@ -579,14 +345,7 @@ export default function UpdatesPage() {
     // BodyFat is calculated server-side (using the profile height on file),
     // so the client no longer computes or sends it here.
     formdata.append("DateRange", `${moment(selectedDate).format("YYYY-MM-DD")}`);
-    formdata.append("Weight", measurementForm.Weight);
-    formdata.append("Waist", measurementForm.Waist);
-    formdata.append("Neck", measurementForm.Neck);
-    formdata.append("Chest", measurementForm.Chest);
-    formdata.append("UpperArm", measurementForm.UpperArm);
-    formdata.append("Quadriceps", measurementForm.Quadriceps);
-    formdata.append("BodyHip", measurementForm.BodyHip);
-    formdata.append("Notes",measurementForm.Notes);
+    for (const [key] of weeklyFields) formdata.append(key, measurementForm[key]);
     updateMeasurements(formdata)
   }
 
@@ -653,9 +412,13 @@ export default function UpdatesPage() {
   }, [form]);
 
 
-  const { data: fetchedUpdates = [] } = useQuery<IDailyStats[]>({
-    queryKey: ["daily-updates"],
-    queryFn: () => getDailyUpdate().then(res => (res as ApiResponse<IDailyStats[]>).data.data)
+  const { data: fetchedUpdates = [], isSuccess: historyReady, isError: historyError, refetch: reloadHistory } = useQuery<IDailyStats[]>({
+    queryKey: ["daily-updates", user?.info?.IdUser, "history"],
+    queryFn: async () => {
+      const res = await getDailyUpdate({ showEmpty: true });
+      if (!res.data.success || !Array.isArray(res.data.data)) throw new Error("Unable to load updates");
+      return res.data.data.map(row => ({ ...row, DayDate: row.DayDate || row.Day }));
+    }
   });
 
 
@@ -675,30 +438,51 @@ export default function UpdatesPage() {
   );
 
   // Sort updates by date (newest first)
-  const sortedUpdates = [...dailyUpdates].sort((a, b) => {
-    const dateA = a.DayDate ? new Date(a.DayDate) : new Date();
-    const dateB = b.DayDate ? new Date(b.DayDate) : new Date();
-    return dateB.getTime() - dateA.getTime();
+  const week = trackerWeek(dailyUpdates, selectedDate);
+  const sortedUpdates = [...dailyUpdates].sort((a,b) =>
+    moment(b.DayDate || b.Day, "DD-MM-YYYY").valueOf() - moment(a.DayDate || a.Day, "DD-MM-YYYY").valueOf());
+  const { data: selectedRows, isLoading: loadingEntry, isError: entryError, refetch: retryEntry } = useQuery({
+    queryKey: ["currentday-updates", user?.info?.IdUser, dayKey],
+    enabled: showForm && activeView === "daily",
+    staleTime: 60000,
+    queryFn: async () => {
+      const res = await getSingleDayUpdate({ Day: dayKey });
+      if (!res.data.success || !Array.isArray(res.data.data)) throw new Error("Unable to load update");
+      return res.data.data;
+    },
   });
+  useEffect(() => {
+    setBeforeCopy(undefined);
+    if (!showForm || !selectedRows) return;
+    const row = selectedRows[0];
+    form.reset({
+      Steps: row?.Steps ?? undefined, Water: row?.Water ?? undefined, Weight: row?.Weight ?? undefined,
+      Sleep: row?.Sleep ?? undefined, Diet_Follow: row?.Diet_Follow ?? undefined,
+      WorkOut: row?.WorkOut ?? undefined, Notes: row?.Notes ?? undefined,
+    });
+    setShowNotes(Boolean(row?.Notes));
+    setSleepDetails(row?.SleepDetails ?? undefined);
+  }, [selectedRows, form, dayKey, showForm]);
 
   const mutation = useMutation({
     mutationFn: async (data: DailyUpdateFormValues) => {
       // Transform string enum values to boolean and validate all fields present
 
-      console.log("datea", selectedDate);
+
 
       const transformedData = {
         Steps: data.Steps || null,
         Water: data.Water || null,
         Weight: data.Weight || null,
         Sleep: data.Sleep || null,
+        SleepDetails: data.Sleep ? sleepDetails : undefined,
         Diet_Follow: data.Diet_Follow,
         WorkOut: data.WorkOut,
         Day: moment(selectedDate).format("DD-MM-YYYY"),
         Notes:data.Notes || null
       };
 
-      console.log("Submitting data:", transformedData);
+
 
       const res = await dailyUpdate(transformedData);
       if (!res.data?.success) {
@@ -710,6 +494,12 @@ export default function UpdatesPage() {
       queryClient.invalidateQueries({ queryKey: ["daily-updates"] });
       // Dashboard's "Your check-ins" — refresh today's/missing-day status.
       queryClient.invalidateQueries({ queryKey: CHECKIN_SUMMARY_KEY_PREFIX });
+      if (user?.info?.IdUser && sleepDetails?.bedtime && moment(selectedDate).isSame(moment(), "day")) {
+        localStorage.setItem("fitwithpk:bedtime:" + user.info.IdUser, sleepDetails.bedtime);
+      }
+      for (const key of ["currentday-updates", "singleday-updates", "daily-updates-forweek"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
       setLastSaved(submitted);
       form.reset();
       setShowForm(false);
@@ -763,8 +553,8 @@ export default function UpdatesPage() {
     const firstMeasurement = measurements![measurements!.length - 1];
     const lastMeasurement = measurements![0];
 
-    console.log(firstMeasurement);
-    console.log(lastMeasurement);
+
+
 
     // Helper function to calculate change and progress percentage
     const getChangeDetails = (firstVal: number, lastVal: number) => {
@@ -826,142 +616,69 @@ export default function UpdatesPage() {
    * @author basil1112
    */
   const renderDailyUpdatesList = () => {
-    return (<>
-      {sortedUpdates.length === 0 ? (
-        <div className="text-center py-10">
-          <p className="text-gray-500 dark:text-gray-400">No daily updates logged yet.</p>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">Tap the + button below to add one.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* //looops */}
-          {sortedUpdates.map((update, index) => {
-            const dayNumber = sortedUpdates.length - index;
-            // Format the date properly
-            const formattedDate = moment(update.DayDate, "DD-MM-YYYY").format("ddd, MMM D");
+    if (historyError) return <button onClick={() => reloadHistory()}>Couldn’t load updates. Retry</button>;
+    if (!historyReady) return <p>Loading updates…</p>;
+
+    const recent = Array.from({ length: 7 }, (_, offset) => moment().subtract(offset, "days").format("DD-MM-YYYY"));
+    const saved = new Map(sortedUpdates.map((row, index) => [row.DayDate, { row, number: sortedUpdates.length - index }]));
+    const dates = [...new Set([...recent, ...sortedUpdates.map(row => row.DayDate!)])];
+    return (
+        <div className="checkin-feed">
+          {dates.map(key => {
+            const date = moment(key, "DD-MM-YYYY");
+            const entry = saved.get(key);
+            const openEntry = () => {
+              setSelectedDate(date.toDate());
+              setShowForm(true);
+            };
+            if (!entry) return (
+              <button key={key} type="button" className="missing-update" onClick={openEntry}
+                aria-label={"Add update for " + date.format("D MMMM YYYY")}>
+                <span>{date.format("ddd, MMM D")}</span>
+                <small>Not logged</small>
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            );
+            const update = entry.row;
+            const workout = update.WorkOut ?? update.WorkOut_Follow;
+            const metrics = [
+              { label: "Steps", Icon: Footprints, value: metricValue("Steps", update.Steps), color: "text-teal-600" },
+              { label: "Water", Icon: Droplet, value: metricValue("Water", update.Water), color: "text-sky-600" },
+              { label: "Sleep", Icon: Moon, value: metricValue("Sleep", update.Sleep), color: "text-violet-500" },
+              { label: "Weight", Icon: Scale, value: metricValue("Weight", update.Weight), color: "text-rose-500" },
+              { label: "Diet", Icon: Salad, value: update.Diet_Follow ? update.Diet_Follow + "/5" : "–", color: "text-green-600" },
+              { label: "Workout", Icon: Dumbbell, value: workout ? workout + "/5" : "–", color: "text-indigo-500" },
+            ];
             return (
-              <Card key={index} className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardContent className="p-5">
-                  <div className="flex justify-between items-center mb-4">
-                    <div>
-                      <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                        {formattedDate}
-                      </h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">Day {dayNumber}</p>
+              <article key={update.IdStats ?? date.valueOf()} className="checkin-entry bg-white dark:bg-gray-900">
+                <header>
+                  <h3>{date.format(date.isSame(moment(), "year") ? "ddd, MMM D" : "MMM D, YYYY")}</h3>
+                  <small>Day {entry.number}</small>
+                  {isRowComplete(update) ?
+                    <span className="text-teal-700 dark:text-teal-300">Complete</span> :
+                    <span className="text-amber-700 dark:text-amber-300">Partial</span>}
+                  <button type="button" aria-label={"Edit " + date.format("D MMMM YYYY")} onClick={openEntry}>
+                    <PencilIcon size={15} />
+                  </button>
+                </header>
+                <dl>
+                  {metrics.map(({ label, Icon, value, color }) => (
+                    <div key={label}>
+                      <dt><Icon size={14} className={color} aria-hidden="true" />{label}</dt>
+                      <dd>{value}</dd>
                     </div>
-                    <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-700" onClick={() => {
-                      if (update.DayDate) {
-                        const dateParts = update.DayDate.split('-');
-                        if (dateParts.length === 3) {
-                          const day = parseInt(dateParts[0], 10);
-                          const month = parseInt(dateParts[1], 10) - 1;
-                          const year = parseInt(dateParts[2], 10);
-                          const date = new Date(year, month, day);
-                          setSelectedDate(date);
-                        }
-                      }
-                      form.reset({
-                        Steps: update.Steps ?? undefined,
-                        Water: update.Water ?? undefined,
-                        Weight: update.Weight ?? undefined,
-                        Sleep: update.Sleep ?? undefined,
-                        Diet_Follow: update.Diet_Follow ?? undefined,
-                        WorkOut: update.WorkOut ?? undefined,
-                      });
-                      setShowForm(true);
-                    }}>
-                      <PencilIcon className="h-4 w-4" />
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mr-3">
-                        <Footprints className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Steps</p>
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{update.Steps || '-'}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center mr-3">
-                        <Droplet className="h-4 w-4 text-sky-500 dark:text-sky-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Water</p>
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{update.Water ? `${update.Water} L` : '-'}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mr-3">
-                        <Moon className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Sleep</p>
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{update.Sleep ? `${update.Sleep} hrs` : '-'}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center mr-3">
-                        <Scale className="h-4 w-4 text-rose-500 dark:text-rose-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Weight</p>
-                        <p className="font-medium text-gray-900 dark:text-gray-100">{update.Weight ? `${update.Weight} kg` : '-'}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center mr-3">
-                        <Salad className="h-4 w-4 text-green-600 dark:text-green-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Diet follow</p>
-                        {typeof update.Diet_Follow === 'number' && update.Diet_Follow > 0 && (
-                          <DietAdherenceBadge rating={update.Diet_Follow} />
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center">
-                      <div className="w-8 h-8 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center mr-3">
-                        <Dumbbell className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">Workout</p>
-                        <div className={`font-medium ${update.WorkOut ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                          {typeof update.WorkOut === 'number' && update.WorkOut > 0 && (
-                            <RatingSmiley rating={update.WorkOut} />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {update.Notes && update.Notes.trim() !== "" && (
-                    <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                      <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Notes</h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">{update.Notes}</p>
-                    </div>
-                  )}
-
-                </CardContent>
-              </Card>
+                  ))}
+                </dl>
+                {update.Notes?.trim() && <p>{update.Notes}</p>}
+              </article>
             );
           })}
-
-
         </div>
-      )}
-    </>)
+    );
   }
 
   function onSubmit(data: DailyUpdateFormValues) {
-    console.log("on submit reached");
+
     mutation.mutate(data);
   }
 
@@ -971,7 +688,7 @@ export default function UpdatesPage() {
     setShowUploadDialog(true);
   };
 
-  const [activeView, setActiveView] = useState<"daily" | "weekly">("daily");
+
 
   // Deep-link support for the dashboard's "Your check-ins" summary — e.g.
   // /student-updates?date=08-09-2026&tab=daily opens straight into that day's
@@ -1001,7 +718,10 @@ export default function UpdatesPage() {
     if (activeView === "daily") {
       setShowForm(!showForm)
     } else {
-      setShowMeasurementForm(true)
+      resetWeeklySave();
+      setWeeklyBackup(undefined);
+      setMeasurementForm(weeklyDraft());
+      setShowMeasurementForm(true);
     }
 
   }
@@ -1052,21 +772,25 @@ export default function UpdatesPage() {
     );
   };
 
-  console.log(">>>>HERE ", selectedDate);
 
+
+  const previous = sortedUpdates.find(row => moment(row.DayDate, "DD-MM-YYYY").isBefore(selectedDate, "day"));
+  const previousDate = moment(previous?.DayDate, "DD-MM-YYYY");
+  const historyPosition = useRef(0);
+  React.useLayoutEffect(() => {
+    content.current?.scrollTo(0, activeView === "daily" ? historyPosition.current : 0);
+  }, [activeView]);
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
-      <header className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-4 sm:px-6">
+    <div className="pk-updates flex-1 flex flex-col h-full overflow-hidden">
+      <header className="flex-shrink-0 bg-gradient-to-r from-teal-950 to-teal-700 px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-xl font-bold text-white">Updates</h1>
-              <p className="text-xs text-blue-200">{selectedDate!.toDateString()}</p>
+              <p className="text-xs text-teal-100">{selectedDate!.toDateString()}</p>
             </div>
             <Button
               onClick={() => {
-                setIsEditing(false);
-                setEditingItemId(null);
                 addUpdateShowView();
               }}
               variant="outline" size="sm"
@@ -1079,12 +803,12 @@ export default function UpdatesPage() {
           <div className="flex items-center justify-between">
             <Tabs value={activeView} onValueChange={(val) => setActiveView(val as "daily" | "weekly")}>
               <TabsList className="grid w-40 grid-cols-2 bg-white/20">
-                <TabsTrigger value="daily" className="text-white data-[state=active]:bg-white data-[state=active]:text-blue-700 text-xs">Daily</TabsTrigger>
-                <TabsTrigger value="weekly" className="text-white data-[state=active]:bg-white data-[state=active]:text-blue-700 text-xs">Weekly</TabsTrigger>
+                <TabsTrigger value="daily" className="text-white data-[state=active]:bg-white data-[state=active]:text-teal-800 text-xs">Daily</TabsTrigger>
+                <TabsTrigger value="weekly" className="text-white data-[state=active]:bg-white data-[state=active]:text-teal-800 text-xs">Weekly</TabsTrigger>
               </TabsList>
             </Tabs>
             <button
-              onClick={() => setShowCalendar(true)}
+              aria-label="Select date" onClick={() => setShowCalendar(true)}
               className="flex items-center justify-center rounded-full w-9 h-9 bg-white/20 hover:bg-white/30 text-white transition-colors"
             >
               <CalendarIcon className="h-5 w-5" />
@@ -1127,7 +851,17 @@ export default function UpdatesPage() {
         </div>
       )}
 
-      <main className="flex-1 overflow-y-auto px-4 py-6 pb-28 sm:px-6 bg-gray-50 dark:bg-gray-950 relative">
+      <main ref={content} onScroll={event => {
+        if (activeView === "daily" && !showForm) historyPosition.current = event.currentTarget.scrollTop;
+      }} className="flex-1 overflow-y-auto px-4 py-6 pb-28 sm:px-6 bg-gray-50 dark:bg-gray-950 relative">
+        {activeView === "daily" && historyReady && (
+          <section className="checkin-week" aria-label="Weekly check-ins">
+            <div className="checkin-totals">
+              <span><Flame size={15} aria-hidden="true" />{week.streak}-day streak</span>
+              <span>{week.count}/7 completed</span>
+            </div>
+          </section>
+        )}
         {activeView === "weekly" ? (
           <div className="pb-16">
             <div className="flex justify-between items-center mb-4">
@@ -1274,9 +1008,9 @@ export default function UpdatesPage() {
 
               <CardContent className="p-5">
                 <div className="grid grid-cols-3 gap-3">
-                  {/* 
+                  {/*
                     gallery component rendering
-                    only show three files 
+                    only show three files
                  */}
                   {renderGalleryProgressFunction({ showAll: false })}
                 </div>
@@ -1382,481 +1116,9 @@ export default function UpdatesPage() {
               </Card>
             </div>
           </div>
-        ) : showMeasurementForm ? (
-          <div className="pb-16">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {isEditing ? "Edit Measurements" : "Add New Measurements"}
-              </h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowMeasurementForm(false)}
-                className="text-gray-500 dark:text-gray-400"
-              >
-                Cancel
-              </Button>
-            </div>
-
-            <div className="space-y-5">
-              {/* Measurement Form */}
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardContent className="p-5">
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Weight (kg)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter weight in kg"
-                        value={measurementForm.Weight}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, Weight: e.target.value })}
-                        min="20"
-                        max="300"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Body Fat (%)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter body fat percentage"
-                        value={measurementForm.BodyFat}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, BodyFat: e.target.value })}
-                        min="1"
-                        max="70"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Waist (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter waist measurement"
-                        value={measurementForm.Waist}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, Waist: e.target.value })}
-                        min="20"
-                        max="200"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Chest (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter chest measurement"
-                        value={measurementForm.Chest}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, Chest: e.target.value })}
-                        min="30"
-                        max="200"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Hips (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter hips measurement"
-                        value={measurementForm.BodyHip}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, BodyHip: e.target.value })}
-                        min="30"
-                        max="200"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Neck (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter neck measurement"
-                        value={measurementForm.Neck}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, Neck: e.target.value })}
-                        min="20"
-                        max="100"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Thigh (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter thigh measurement"
-                        value={measurementForm.Quadriceps}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, Quadriceps: e.target.value })}
-                        min="20"
-                        max="100"
-                        step="any"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Biceps (cm)
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="Enter biceps measurement"
-                        value={measurementForm.UpperArm}
-                        onChange={(e) => setMeasurementForm({ ...measurementForm, UpperArm: e.target.value })}
-                        min="15"
-                        max="80"
-                        step="any"
-                      />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => {
-                  // Save the measurement data
-                  toast({
-                    title: isEditing ? "Measurement Updated" : "Measurement Added",
-                    description: isEditing ? "Your measurements have been updated successfully!" : "Your new measurements have been saved!",
-                  });
-
-                  // Reset form and close
-                  setMeasurementForm({
-                    Waist: '',
-                    Chest: '',
-                    BodyHip: '',
-                    Weight: '',
-                    BodyFat: '',
-                    Neck: '',
-                    Quadriceps: '',
-                    UpperArm: '',
-                    Notes:''
-                  });
-                  setShowMeasurementForm(false);
-                  setIsEditing(false);
-                  setEditingItemId(null);
-                }}
-              >
-                {isEditing ? "Update Measurements" : "Save Measurements"}
-              </Button>
-            </div>
-          </div>
-        ) : showForm ? (
-          <div className="pb-16">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Add Daily Update</h2>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowForm(false)}
-                className="text-gray-500 dark:text-gray-400"
-              >
-                Cancel
-              </Button>
-            </div>
-
-            {/* Previous day prefill */}
-            {(() => {
-              const selectedMs = moment(selectedDate).startOf('day').valueOf();
-              const prev = sortedUpdates.find(u => moment(u.DayDate, 'DD-MM-YYYY').startOf('day').valueOf() < selectedMs);
-              if (!prev) return null;
-              const prevLabel = moment(prev.DayDate, 'DD-MM-YYYY').format('ddd, MMM D');
-              return (
-                <button
-                  type="button"
-                  onClick={() => form.reset({
-                    Steps: prev.Steps ?? undefined,
-                    Water: prev.Water ?? undefined,
-                    Weight: prev.Weight ?? undefined,
-                    Sleep: prev.Sleep ?? undefined,
-                    Diet_Follow: prev.Diet_Follow ?? undefined,
-                    WorkOut: prev.WorkOut ?? undefined,
-                    Notes: prev.Notes ?? undefined,
-                  })}
-                  className="w-full mb-4 flex items-center justify-between px-4 py-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <svg className="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                    </svg>
-                    <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Use values from {prevLabel}</span>
-                  </div>
-                  <span className="text-xs text-blue-500 dark:text-blue-400">Tap to fill</span>
-                </button>
-              );
-            })()}
-
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-                {/* Steps */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                  <CardContent className="p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center">
-                          <Footprints className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Steps</h3>
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">Goal: 10,000</div>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="Steps"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center">
-                            <FormControl>
-                              <Input type="number" placeholder="Enter steps" min="0" max="100000" className="flex-1" {...field} value={field.value ?? ""} />
-                            </FormControl>
-                            <span className="ml-3 text-gray-500 dark:text-gray-400">steps</span>
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Water Intake */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                  <CardContent className="p-5">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center">
-                        <div className="w-8 h-8 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center">
-                          <Droplet className="h-4 w-4 text-sky-500 dark:text-sky-400" />
-                        </div>
-                        <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Water Intake</h3>
-                      </div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">Goal: 2.5L</div>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="Water"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center">
-                            <FormControl>
-                              <Input type="number" placeholder="Enter water intake" min="0" step="any" className="flex-1" {...field} value={field.value ?? ""} />
-                            </FormControl>
-                            <span className="ml-3 text-gray-500 dark:text-gray-400">liters</span>
-                          </div>
-                          <FormMessage />
-                          {/* Quick add (increments) */}
-                          <div className="flex space-x-2 mt-3">
-                            <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
-                              onClick={() => form.setValue('Water', parseFloat("" + (field.value || 0)) + 0.25)}>+250ml</Button>
-                            <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
-                              onClick={() => form.setValue('Water', (field.value || 0) + 0.5)}>+500ml</Button>
-                            <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
-                              onClick={() => form.setValue('Water', (field.value || 0) + 0.75)}>+750ml</Button>
-                            <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
-                              onClick={() => form.setValue('Water', (field.value || 0) + 1)}>+1L</Button>
-                          </div>
-                          {/* Set total */}
-                          <div className="flex space-x-2 mt-2">
-                            {[1, 1.5, 2, 2.5, 3].map(v => (
-                              <button key={v} type="button"
-                                onClick={() => form.setValue('Water', v)}
-                                className={`flex-1 py-1 text-xs rounded-lg border transition-colors ${Number(field.value) === v ? 'bg-sky-100 border-sky-400 text-sky-700 dark:bg-sky-900/40 dark:border-sky-500 dark:text-sky-300' : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
-                                {v}L
-                              </button>
-                            ))}
-                          </div>
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Weight */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                  <CardContent className="p-5">
-                    <div className="flex items-center mb-4">
-                      <div className="w-8 h-8 rounded-full bg-secondary-100 flex-shrink-0 flex items-center justify-center">
-                        <Scale className="h-4 w-4 text-rose-500 dark:text-rose-400" />
-                      </div>
-                      <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Weight</h3>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="Weight"
-                      render={({ field }) => (
-                        <FormItem>
-                          <div className="flex items-center">
-                            <FormControl>
-                              <Input type="number" placeholder="Enter weight" min="0" step="any" className="flex-1" {...field} value={field.value ?? ""} onFocus={(e) => e.target.select()} />
-                            </FormControl>
-                            <span className="ml-3 text-gray-500 dark:text-gray-400">kg</span>
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Sleep */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                  <CardContent className="p-5">
-                    <div className="flex items-center mb-4">
-                      <div className="w-8 h-8 rounded-full bg-indigo-100 flex-shrink-0 flex items-center justify-center">
-                        <Moon className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                      </div>
-                      <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Sleep</h3>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="Sleep"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormControl>
-                            <SleepClock value={Number(field.value) || 0} onChange={(h) => field.onChange(h)} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Notes – collapsible */}
-                {!showNotes ? (
-                  <button type="button" onClick={() => setShowNotes(true)}
-                    className="flex items-center gap-2 text-sm text-gray-400 dark:text-gray-500 hover:text-amber-500 dark:hover:text-amber-400 transition-colors px-1">
-                    <StickyNote className="h-4 w-4" />
-                    <span>Add a note <span className="text-xs">(optional)</span></span>
-                  </button>
-                ) : (
-                  <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                    <CardContent className="p-5">
-                      <div className="flex items-center justify-between mb-4">
-                        <div className="flex items-center">
-                          <div className="w-8 h-8 rounded-full bg-amber-100 flex-shrink-0 flex items-center justify-center">
-                            <StickyNote className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                          </div>
-                          <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Notes</h3>
-                        </div>
-                        <button type="button" onClick={() => { setShowNotes(false); form.setValue('Notes', ''); }}
-                          className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">Remove</button>
-                      </div>
-                      <FormField
-                        control={form.control}
-                        name="Notes"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <Input type="text" placeholder="How was your day?" className="flex-1 w-full" {...field} value={field.value ?? ""} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Diet Follow */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
-                  <CardContent className="p-0">
-                    <div className="p-5 pb-3">
-                      <div className="flex items-center mb-2">
-                        <h3 className="font-medium text-gray-800 dark:text-gray-200">Did you follow your diet plan today?</h3>
-                      </div>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">Did you follow your planned diet today?</p>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="Diet_Follow"
-                      render={({ field }) => (
-                        <FormItem className="mb-0">
-                          <FormLabel className="px-5 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Diet Adherence (Rate 1-5)
-                          </FormLabel>
-                          <FormControl>
-                            <div className="flex items-center justify-between w-full py-2 px-5 relative">
-                              {[1, 2, 3, 4, 5].map((rating) => (
-                                <div key={rating} className="flex flex-col items-center" onClick={() => field.onChange(rating)}>
-                                  <div className={`cursor-pointer w-10 h-10 rounded-full flex items-center justify-center transition-colors ${Number(field.value) === rating ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'}`}>
-                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${rating === 1 ? 'bg-red-500' : rating === 2 ? 'bg-orange-500' : rating === 3 ? 'bg-yellow-500' : rating === 4 ? 'bg-lime-500' : 'bg-green-500'} ${Number(field.value) === rating ? 'ring-2 ring-offset-2 ring-gray-300 dark:ring-gray-600' : 'opacity-60'}`}>
-                                      {rating}
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                {/* Workout Follow */}
-                <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
-                  <CardContent className="p-0">
-                    <div className="p-5 pb-3">
-                      <div className="flex items-center mb-2">
-                        <h3 className="font-medium text-gray-800 dark:text-gray-200">Did you complete your workout today?</h3>
-                      </div>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">Did you follow your planned workout routine today?</p>
-                    </div>
-                    <FormField
-                      control={form.control}
-                      name="WorkOut"
-                      render={({ field }) => (
-                        <FormItem className="mb-0">
-                          <FormLabel className="px-5 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                            Workout Adherence (Rate 1-5)
-                          </FormLabel>
-                          <FormControl>
-                            <div className="flex items-center justify-between w-full py-2 px-5 relative">
-                              {[1, 2, 3, 4, 5].map((rating) => (
-                                <div key={rating} className="flex flex-col items-center" onClick={() => field.onChange(rating)}>
-                                  <div className={`cursor-pointer w-10 h-10 rounded-full flex items-center justify-center transition-colors ${Number(field.value) === rating ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'}`}>
-                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${rating === 1 ? 'bg-red-500' : rating === 2 ? 'bg-orange-500' : rating === 3 ? 'bg-yellow-500' : rating === 4 ? 'bg-lime-500' : 'bg-green-500'} ${Number(field.value) === rating ? 'ring-2 ring-offset-2 ring-gray-300 dark:ring-gray-600' : 'opacity-60'}`}>
-                                      {rating}
-                                    </div>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-
-                <div className="w-100 mt-6 text-center">
-                  <Button type="submit" variant="outline" size="sm" className="mr-2 text-xs" disabled={mutation.isPending}>
-                    {mutation.isPending ? "Submitting..." : "Submit Update"}
-                  </Button>
-                </div>
-              </form>
-            </Form>
-          </div>
         ) : (
           <div>
-            <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">Update History</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">Update History</h2>
 
             {/* Success banner after submit */}
             {lastSaved && (
@@ -1920,7 +1182,7 @@ export default function UpdatesPage() {
         {activeView === "daily" && (
           <Button
             onClick={() => setShowForm(!showForm)}
-            className="fixed bottom-20 right-5 w-14 h-14 rounded-full shadow-lg flex items-center justify-center to-primary-600 hover:from-rose-600 hover:to-primary-700 text-white transition-all dark:shadow-lg dark:shadow-rose-500/20 border-2 border-white dark:border-gray-800"
+            aria-label="Toggle daily update" className="fixed bottom-20 right-5 w-14 h-14 rounded-full shadow-lg flex items-center justify-center to-primary-600 hover:from-rose-600 hover:to-primary-700 text-white transition-all dark:shadow-lg dark:shadow-rose-500/20 border-2 border-white dark:border-gray-800"
           >
             {showForm ? (
               <Plus className="h-6 w-6 text-white" />
@@ -1929,130 +1191,369 @@ export default function UpdatesPage() {
             )}
           </Button>
         )}
-        {/* Body Measurement Form Modal */}
-        {showMeasurementForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-            <Card className="w-full max-w-md max-h-[90vh] overflow-auto">
-              <CardHeader className="px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg font-medium text-gray-800 dark:text-gray-200">Add Body Measurement</CardTitle>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowMeasurementForm(false)}
-                    className="text-gray-500 dark:text-gray-400 h-8 w-8 p-0"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </Button>
-                </div>
-              </CardHeader>
+        <Dialog open={showForm && activeView === "daily"} onOpenChange={open => {
+          if (!mutation.isPending) setShowForm(open);
+        }}>
+          <DialogContent className="pk-updates daily-popup" onOpenAutoFocus={event => {
+            event.preventDefault();
+            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+          }} onPointerDownOutside={event => event.preventDefault()}>
+            <DialogHeader className="px-5 py-4 text-left border-b">
+              <DialogTitle>{selectedRows?.length ? "Edit daily update" : "Add daily update"}</DialogTitle>
+              <DialogDescription>{moment(selectedDate).format("dddd, D MMMM YYYY")}</DialogDescription>
+            </DialogHeader>
+            <div className="daily-popup-body">
+              {loadingEntry || entryError ? (
+                <div className="text-center py-10">{entryError ? <button onClick={() => retryEntry()}>Couldn’t load your check-in. Retry</button> : "Loading update…"}</div>
+              ) : <>
+                {previous && (
+                  <button type="button" className="daily-copy" disabled={mutation.isPending} onClick={() => {
+                    if (beforeCopy) {
+                      form.reset(beforeCopy.values);
+                      setSleepDetails(beforeCopy.sleep);
+                      setShowNotes(beforeCopy.notes);
+                      setBeforeCopy(undefined);
+                      return;
+                    }
+                    const values = form.getValues();
+                    setBeforeCopy({ values: { ...values }, sleep: sleepDetails, notes: showNotes });
+                    form.reset({
+                      Steps: previous.Steps ?? values.Steps,
+                      Water: previous.Water ?? values.Water,
+                      Weight: previous.Weight ?? values.Weight,
+                      Sleep: previous.Sleep ?? values.Sleep,
+                      Diet_Follow: previous.Diet_Follow || values.Diet_Follow,
+                      WorkOut: previous.WorkOut || previous.WorkOut_Follow || values.WorkOut,
+                      Notes: previous.Notes || values.Notes,
+                    });
+                    if (previous.Sleep != null) setSleepDetails(previous.SleepDetails ?? {});
+                    setShowNotes(Boolean(previous.Notes) || showNotes);
+                  }}>
+                    <Copy size={17} />
+                    <span>{beforeCopy ? "Copied from " + previousDate.format("ddd, D MMM") :
+                      previousDate.isSame(moment(selectedDate).subtract(1, "day"), "day") ? "Copy previous day" : "Copy last update"}</span>
+                    <small>{beforeCopy ? "Undo" : previousDate.format("ddd, D MMM")}</small>
+                  </button>
+                )}
+                <Form {...form}>
+                  <form id="daily-update-form" onSubmit={form.handleSubmit(onSubmit)} className="daily-fields space-y-3">
+                    {/* Steps */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
+                      <CardContent className="p-5">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center">
+                            <div className="w-8 h-8 rounded-full bg-primary-100 flex-shrink-0 flex items-center justify-center">
+                              <Footprints className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            </div>
+                            <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Steps</h3>
+                          </div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400">Goal: {goals.steps.toLocaleString()}</div>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="Steps"
+                          render={({ field }) => (
+                            <FormItem>
+                              <div className="flex items-center">
+                                <FormControl>
+                                  <Input type="number" placeholder="Enter steps" min="0" max="100000" className="flex-1" {...field} value={field.value ?? ""} />
+                                </FormControl>
+                                <span className="ml-3 text-gray-500 dark:text-gray-400">steps</span>
+                              </div>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
 
-              <CardContent className="p-5">
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Weight (kg)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="30"
-                      max="250"
-                      placeholder="78.4"
-                      value={measurementForm.Weight}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, Weight: e.target.value })}
-                    />
-                  </div>
+                    {/* Water Intake */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
+                      <CardContent className="p-5">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center">
+                            <div className="w-8 h-8 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center">
+                              <Droplet className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+                            </div>
+                            <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Water Intake</h3>
+                          </div>
+                          <div className="text-sm text-gray-500 dark:text-gray-400">Goal: {goals.water} L</div>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="Water"
+                          render={({ field }) => (
+                            <FormItem>
+                              <div className="flex items-center">
+                                <FormControl>
+                                  <Input type="number" placeholder="Enter water intake" min="0" step="any" className="flex-1" {...field} value={field.value ?? ""} />
+                                </FormControl>
+                                <span className="ml-3 text-gray-500 dark:text-gray-400">liters</span>
+                              </div>
+                              <FormMessage />
+                              {/* Quick add (increments) */}
+                              <div className="flex space-x-2 mt-3">
+                                <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
+                                  onClick={() => form.setValue('Water', Number(field.value || 0) + 0.25)}>+250ml</Button>
+                                <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
+                                  onClick={() => form.setValue('Water', Number(field.value || 0) + 0.5)}>+500ml</Button>
+                                <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
+                                  onClick={() => form.setValue('Water', Number(field.value || 0) + 0.75)}>+750ml</Button>
+                                <Button size="sm" variant="outline" className="flex-1 text-xs" type="button"
+                                  onClick={() => form.setValue('Water', Number(field.value || 0) + 1)}>+1L</Button>
+                              </div>
+                              {/* Set total */}
+                              <div className="flex space-x-2 mt-2">
+                                {[1, 1.5, 2, 2.5, 3].map(v => (
+                                  <button key={v} type="button"
+                                    onClick={() => form.setValue('Water', v)}
+                                    className={`flex-1 py-1 text-xs rounded-lg border transition-colors ${Number(field.value) === v ? 'bg-sky-100 border-sky-400 text-sky-700 dark:bg-sky-900/40 dark:border-sky-500 dark:text-sky-300' : 'border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800'}`}>
+                                    {v}L
+                                  </button>
+                                ))}
+                              </div>
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Waist (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="90"
-                      value={measurementForm.Waist}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, Waist: e.target.value })}
-                    />
-                  </div>
+                    {/* Weight */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
+                      <CardContent className="p-5">
+                        <div className="flex items-center mb-4">
+                          <div className="w-8 h-8 rounded-full bg-secondary-100 flex-shrink-0 flex items-center justify-center">
+                            <Scale className="h-4 w-4 text-rose-500 dark:text-rose-400" />
+                          </div>
+                          <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Weight</h3>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="Weight"
+                          render={({ field }) => (
+                            <FormItem>
+                              <div className="flex items-center">
+                                <FormControl>
+                                  <Input type="number" placeholder="Enter weight" min="0" step="any" className="flex-1" {...field} value={field.value ?? ""} onFocus={(e) => e.target.select()} />
+                                </FormControl>
+                                <span className="ml-3 text-gray-500 dark:text-gray-400">kg</span>
+                              </div>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Hip (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="97"
-                      value={measurementForm.BodyHip}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, BodyHip: e.target.value })}
-                    />
-                  </div>
+                    {/* Sleep */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
+                      <CardContent className="p-5">
+                        <div className="flex items-center mb-4">
+                          <div className="w-8 h-8 rounded-full bg-indigo-100 flex-shrink-0 flex items-center justify-center">
+                            <Moon className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                          </div>
+                          <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Sleep</h3>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="Sleep"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <button type="button" className="sleep-input" onClick={() => setSleepOpen(true)}>{sleepSummary(sleepDetails) || (field.value ? field.value + " hrs" : "Set bedtime and wake-up time")} <ChevronRight size={18}/></button>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Neck (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="41"
-                      value={measurementForm.Neck || ''}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, Neck: e.target.value })}
-                    />
-                  </div>
+                    {/* Notes – collapsible */}
+                    {!showNotes ? (
+                      <button type="button" onClick={() => setShowNotes(true)}
+                        className="flex items-center gap-2 text-sm text-gray-400 dark:text-gray-500 hover:text-amber-500 dark:hover:text-amber-400 transition-colors px-1">
+                        <StickyNote className="h-4 w-4" />
+                        <span>Add a note <span className="text-xs">(optional)</span></span>
+                      </button>
+                    ) : (
+                      <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
+                        <CardContent className="p-5">
+                          <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center">
+                              <div className="w-8 h-8 rounded-full bg-amber-100 flex-shrink-0 flex items-center justify-center">
+                                <StickyNote className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                              </div>
+                              <h3 className="ml-3 font-medium text-gray-800 dark:text-gray-200">Notes</h3>
+                            </div>
+                            <button type="button" onClick={() => { setShowNotes(false); form.setValue('Notes', ''); }}
+                              className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">Remove</button>
+                          </div>
+                          <FormField
+                            control={form.control}
+                            name="Notes"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormControl>
+                                  <Input type="text" placeholder="How was your day?" className="flex-1 w-full" {...field} value={field.value ?? ""} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </CardContent>
+                      </Card>
+                    )}
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Chest (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="102.5"
-                      value={measurementForm.Chest}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, Chest: e.target.value })}
-                    />
-                  </div>
+                    {/* Diet Follow */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
+                      <CardContent className="p-0">
+                        <div className="p-5 pb-3">
+                          <div className="flex items-center mb-2">
+                            <h3 className="font-medium text-gray-800 dark:text-gray-200">Did you follow your diet plan today?</h3>
+                          </div>
+                          <p className="text-sm text-gray-500 dark:text-gray-400">Did you follow your planned diet today?</p>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="Diet_Follow"
+                          render={({ field }) => (
+                            <FormItem className="mb-0">
+                              <FormLabel className="px-5 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                Diet Adherence (Rate 1-5)
+                              </FormLabel>
+                              <FormControl>
+                                <div className="flex items-center justify-between w-full py-2 px-5 relative">
+                                  {[1, 2, 3, 4, 5].map((rating) => (
+                                    <div key={rating} className="flex flex-col items-center" onClick={() => field.onChange(rating)}>
+                                      <div className={`cursor-pointer w-10 h-10 rounded-full flex items-center justify-center transition-colors ${Number(field.value) === rating ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'}`}>
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${rating === 1 ? 'bg-red-500' : rating === 2 ? 'bg-orange-500' : rating === 3 ? 'bg-yellow-500' : rating === 4 ? 'bg-lime-500' : 'bg-green-500'} ${Number(field.value) === rating ? 'ring-2 ring-offset-2 ring-gray-300 dark:ring-gray-600' : 'opacity-60'}`}>
+                                          {rating}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
 
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Thigh (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="61.5"
-                      value={measurementForm.Quadriceps || ''}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, Quadriceps: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Biceps (cm)</label>
-                    <Input
-                      type="number"
-                      step="any"
-                      placeholder="34.3"
-                      value={measurementForm.UpperArm || ''}
-                      onChange={(e) => setMeasurementForm({ ...measurementForm, UpperArm: e.target.value })}
-                    />
-                  </div>
-
-                  <div className="pt-3 flex justify-end space-x-3">
-                    <Button
-                      variant="outline"
-                      onClick={() => setShowMeasurementForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        console.log("Your body measurement", measurementForm)
-                        addUpdateBodyMeasurementWeekly();
-                      }}
-                    >
-                      Save Measurements
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+                    {/* Workout Follow */}
+                    <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
+                      <CardContent className="p-0">
+                        <div className="p-5 pb-3">
+                          <div className="flex items-center mb-2">
+                            <h3 className="font-medium text-gray-800 dark:text-gray-200">Did you complete your workout today?</h3>
+                          </div>
+                          <p className="text-sm text-gray-500 dark:text-gray-400">Did you follow your planned workout routine today?</p>
+                        </div>
+                        <FormField
+                          control={form.control}
+                          name="WorkOut"
+                          render={({ field }) => (
+                            <FormItem className="mb-0">
+                              <FormLabel className="px-5 text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                Workout Adherence (Rate 1-5)
+                              </FormLabel>
+                              <FormControl>
+                                <div className="flex items-center justify-between w-full py-2 px-5 relative">
+                                  {[1, 2, 3, 4, 5].map((rating) => (
+                                    <div key={rating} className="flex flex-col items-center" onClick={() => field.onChange(rating)}>
+                                      <div className={`cursor-pointer w-10 h-10 rounded-full flex items-center justify-center transition-colors ${Number(field.value) === rating ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'}`}>
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold ${rating === 1 ? 'bg-red-500' : rating === 2 ? 'bg-orange-500' : rating === 3 ? 'bg-yellow-500' : rating === 4 ? 'bg-lime-500' : 'bg-green-500'} ${Number(field.value) === rating ? 'ring-2 ring-offset-2 ring-gray-300 dark:ring-gray-600' : 'opacity-60'}`}>
+                                          {rating}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </CardContent>
+                    </Card>
+                  </form>
+                </Form>
+              </>}
+            </div>
+            <footer>
+              <Button variant="ghost" disabled={mutation.isPending} onClick={() => setShowForm(false)}>Cancel</Button>
+              <Button className="bg-teal-700 hover:bg-teal-800 text-white" form="daily-update-form" type="submit"
+                disabled={loadingEntry || entryError || mutation.isPending}>
+                {mutation.isPending ? "Saving…" : "Save update"}
+              </Button>
+            </footer>
+          </DialogContent>
+        </Dialog>
+        {sleepOpen && <SleepEntry day={moment(selectedDate).format("D MMM")} hours={Number(form.getValues("Sleep")) || 0}
+          goal={goals.sleep} details={sleepDetails} saving={false} close={() => setSleepOpen(false)}
+          remembered={localStorage.getItem("fitwithpk:bedtime:" + user?.info?.IdUser) ?? undefined}
+          save={log => {
+            form.setValue("Sleep", log.Sleep, { shouldDirty: true, shouldValidate: true });
+            setSleepDetails(log.SleepDetails);
+            setSleepOpen(false);
+          }} />}
+        <Dialog open={showMeasurementForm} onOpenChange={open => {
+          if (!weeklySaving) setShowMeasurementForm(open);
+        }}>
+          <DialogContent className="pk-updates daily-popup" onPointerDownOutside={event => event.preventDefault()}>
+            <DialogHeader className="px-5 py-4 text-left border-b">
+              <DialogTitle>Weekly measurements</DialogTitle>
+              <DialogDescription>{moment(selectedDate).format("dddd, D MMMM YYYY")}</DialogDescription>
+            </DialogHeader>
+            <div className="daily-popup-body">
+              {weeklyError ? (
+                <button type="button" className="daily-copy" onClick={() => reloadWeekly()}>Retry loading previous measurements</button>
+              ) : !measurements ? <p>Loading measurements…</p> : copyWeek ? (
+                <button className="daily-copy" type="button" disabled={weeklySaving} onClick={() => {
+                  if (weeklyBackup) {
+                    setMeasurementForm(weeklyBackup);
+                    setWeeklyBackup(undefined);
+                  } else {
+                    setWeeklyBackup(measurementForm);
+                    setMeasurementForm(weeklyDraft(copyWeek.source, measurementForm));
+                  }
+                }}>
+                  <Copy size={17} />
+                  <span>{weeklyBackup ? "Copied from " + copyWeek.date.format("D MMM YYYY") :
+                    copyWeek.isPreviousWeek ? "Copy previous week" : "Copy last update"}</span>
+                  <small>{weeklyBackup ? "Undo" : copyWeek.date.format("D MMM YYYY")}</small>
+                </button>
+              ) : <p className="text-sm mb-3">No earlier weekly measurements to copy.</p>}
+              <form id="weekly-update-form" className="daily-fields" onSubmit={event => {
+                event.preventDefault();
+                if (!weeklySaving) addUpdateBodyMeasurementWeekly();
+              }}>
+                <fieldset className="grid grid-cols-2 gap-3" disabled={weeklySaving}>
+                  {weeklyFields.map(([key, label, unit]) => (
+                    <label key={key} className={key === "Weight" ? "col-span-2" : "min-w-0"}>
+                      <span className="text-sm font-medium">{label} ({unit})</span>
+                      <Input type="number" inputMode="decimal" step="any" min={key === "Weight" ? 30 : 0.01}
+                        max={key === "Weight" ? 250 : undefined}
+                        required={key === "Waist" || key === "Neck"}
+                        className="mt-1 bg-background" placeholder="0.0" value={measurementForm[key]}
+                        onChange={event => setMeasurementForm({ ...measurementForm, [key]: event.target.value })} />
+                    </label>
+                  ))}
+                </fieldset>
+                <p className="text-xs text-muted-foreground mt-3">Body fat is calculated on save using your profile and measurements.</p>
+                {weeklyFailure && <p role="alert" className="mt-3 text-sm text-red-600">{weeklyFailure.message}</p>}
+              </form>
+            </div>
+            <footer>
+              <Button variant="ghost" disabled={weeklySaving} onClick={() => setShowMeasurementForm(false)}>Cancel</Button>
+              <Button className="bg-teal-700 hover:bg-teal-800 text-white" form="weekly-update-form" type="submit" disabled={weeklySaving}>
+                {weeklySaving ? "Saving…" : "Save measurements"}
+              </Button>
+            </footer>
+          </DialogContent>
+        </Dialog>
       </main>
 
       <MobileNav />

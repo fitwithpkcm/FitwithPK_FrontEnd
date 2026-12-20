@@ -3,7 +3,7 @@ import { cleanupOutdatedCaches, precacheAndRoute, createHandlerBoundToURL } from
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { initializeApp, getApps } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
-import { idbSave, idbSetPendingNav } from './lib/notif-idb';
+import { deviceSilentMode, idbSave, idbSetPendingNav } from './lib/notif-idb';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -44,7 +44,7 @@ function setBadge(count: number) {
   }
 }
 
-onBackgroundMessage(messaging, (payload) => {
+onBackgroundMessage(messaging, async (payload) => {
   // Data-only messages: read from payload.data
   const d     = payload.data ?? {};
   const title = d['title'] ?? payload.notification?.title ?? 'FitwithPK';
@@ -66,11 +66,11 @@ onBackgroundMessage(messaging, (payload) => {
   // Increment badge on every incoming background notification
   setBadge(badgeCount + 1);
 
-  self.registration.showNotification(title, {
+  const show = self.registration.showNotification(title, {
     body,
     icon,
     badge,
-    silent: false,
+    silent: await deviceSilentMode().catch(() => false),
     data: { ...d, notifId: notif.id },
   });
 
@@ -78,9 +78,9 @@ onBackgroundMessage(messaging, (payload) => {
   // updates live. Tabs must NOT re-save it themselves — this SW handler is the
   // single place a message gets written to IDB, since data-only FCM messages
   // reach this handler regardless of foreground/background state.
-  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+  await Promise.all([show, self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
     clients.forEach((c) => c.postMessage({ type: 'NOTIFICATION_RECEIVED', notif }));
-  });
+  })]);
 });
 
 // ── Notification click ────────────────────────────────────────────

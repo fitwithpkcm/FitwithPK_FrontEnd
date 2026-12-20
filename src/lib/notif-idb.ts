@@ -102,3 +102,19 @@ export async function idbClearAll(): Promise<void> {
     tx.onerror = () => reject(tx.error);
   });
 }
+
+export async function deviceSilentMode(enabled?: boolean): Promise<boolean> {
+  const db = await openDB();
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      const tx = db.transaction(NAV_STORE, enabled === undefined ? 'readonly' : 'readwrite');
+      const store = tx.objectStore(NAV_STORE);
+      if (enabled !== undefined) store.put(enabled, 'silent');
+      const req = store.get('silent');
+      tx.oncomplete = () => resolve(req.result === true);
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}

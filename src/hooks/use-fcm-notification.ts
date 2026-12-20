@@ -30,6 +30,7 @@ export function useFcmNotification(): {
   // Initialise immediately from the browser's stored permission so the banner
   // never flickers on app open when the user already granted permission.
   const [status, setStatus] = useState<FcmStatus>(() => {
+    if (import.meta.env.MODE === "local-preview") return "unsupported";
     if (!('Notification' in window)) return 'unsupported';
     if (Notification.permission === 'granted') return 'granted';
     if (Notification.permission === 'denied') return 'denied';
@@ -37,6 +38,7 @@ export function useFcmNotification(): {
   });
 
   const requestPermission = async () => {
+    if (import.meta.env.MODE === "local-preview") return;
     if (!('Notification' in window) || !('serviceWorker' in navigator)) {
       setStatus('unsupported');
       return;
@@ -60,6 +62,7 @@ export function useFcmNotification(): {
   // Silently refresh token in background when permission is already granted.
   // Does NOT touch status so the banner stays hidden.
   useEffect(() => {
+    if (import.meta.env.MODE === "local-preview") return;
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
     getFcmToken()

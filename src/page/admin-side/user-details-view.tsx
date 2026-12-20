@@ -1,3 +1,4 @@
+import { sleepSummary } from "../../lib/sleep";
 import React, { useState, useEffect } from "react";
 import { format, subDays } from "date-fns";
 import { ActivityIcon, ArrowLeft, Check, Clock, Droplet, X, Eye, CheckCheck, Loader2 } from "lucide-react";
@@ -179,6 +180,7 @@ export default function UserDailyDetailView({ userId, onBack }: UserDetailViewPr
                         <div>
                           <p className="text-xs text-gray-500 dark:text-gray-400">Sleep</p>
                           <p className="font-medium text-gray-900 dark:text-gray-100">{update.Sleep ? `${update.Sleep} hrs` : '-'}</p>
+                          {sleepSummary(update.SleepDetails) && <p className="text-xs text-gray-500 dark:text-gray-400">{sleepSummary(update.SleepDetails)}</p>}
                         </div>
                       </div>
 

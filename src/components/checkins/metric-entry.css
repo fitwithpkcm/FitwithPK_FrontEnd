@@ -1,0 +1,48 @@
+.metric-entry[data-kind] {
+  --tone:#54dbff;
+  --tint:color-mix(in srgb,var(--tone) 12%,transparent);
+  background:radial-gradient(ellipse at 50% 25%,var(--tint),transparent 52%),#10171d;
+  border:1px solid #ffffff20;
+  color:#f7fafb;
+  width:min(394px,calc(100vw - 24px));
+  padding:22px clamp(14px,5vw,24px);
+  border-radius:26px;
+  max-height:calc(100dvh - 28px);
+  overflow:auto;
+  display:block;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+.metric-entry[data-kind=steps] { --tone:#c2ff59 }
+.metric-entry[data-kind=sleep] { --tone:#b799ff }
+.metric-entry h2 { font-size:23px; letter-spacing:-.04em; font-weight:700; line-height:1.3 }
+.metric-entry p { font-size:13px; color:#b6c3ce; margin-top:4px }
+.metric-entry>button { padding:9px; border-radius:50%; background:#ffffff0d; opacity:1 }
+.metric-entry fieldset { min-width:0 }
+.entry-dial { display:block; margin:14px auto 4px; width:min(72%,246px,32dvh); color:var(--tone); user-select:none }
+[data-kind=sleep] .entry-dial { touch-action:none;cursor:grab }
+.entry-status { display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;color:var(--tone);font-weight:600 }
+.metric-entry fieldset p { margin:18px 0 9px }
+.metric-entry fieldset button { min-height:44px; display:flex; align-items:center; justify-content:center; gap:3px; border-radius:13px; font-size:13px; font-weight:600; transition:background .15s,transform .15s }
+.metric-entry button:disabled { opacity:.45 }
+.metric-entry button:active { transform:scale(.97) }
+.metric-entry button:focus-visible { outline:2px solid var(--tone);outline-offset:2px }
+.entry-presets,.entry-adjust,.entry-footer {display:flex;gap:7px}
+.entry-presets button,.entry-footer button:first-child { flex:1;background:#ffffff08; border:1px solid #ffffff20 }
+.entry-presets button[aria-pressed=true],.entry-presets button:hover { color:var(--tone); border-color:var(--tone);background:var(--tint) }
+.entry-adjust { margin:12px 0 20px; padding:5px; background:#080f14; border-radius:17px; align-items:center; border:1px solid #ffffff18 }
+.entry-adjust button { color:var(--tone); background:var(--tint); width:26% }
+.entry-adjust button:hover { background:#ffffff20 }
+.entry-adjust label { display:flex;align-items:baseline;justify-content:center;flex:1;min-width:0;gap:5px;color:#b6c3ce;font-size:12px }
+.entry-adjust input { min-width:0;width:6ch; background:none;text-align:right;font-size:18px;color:white;font-weight:650;appearance:textfield;border:0;padding:6px 0 }
+.entry-adjust input::-webkit-inner-spin-button,.entry-adjust input::-webkit-outer-spin-button { appearance:none }
+.entry-adjust:focus-within { border-color:var(--tone) }
+.entry-adjust input:focus { outline:none; box-shadow:none }
+.entry-footer button:last-child { flex:1.8;background:var(--tone);color:#09151b }
+.metric-entry .entry-footer button { min-height:48px; font-size:15px }
+@media(max-width:365px) {
+  .metric-entry[data-kind] {padding-inline:11px}
+  .metric-entry fieldset button {font-size:12px}
+  .entry-adjust {gap:2px}
+  .entry-adjust button {width:27%}
+}

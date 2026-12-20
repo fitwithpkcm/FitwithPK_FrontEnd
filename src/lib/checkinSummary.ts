@@ -7,8 +7,8 @@
 // (see tbl_daily_status.Day / tbl_weekly_status.DateRange) — never Date
 // objects — so string equality/sorting stays unambiguous across callers.
 import moment from "moment";
-import { IDailyStats } from "../interface/IDailyUpdates";
-import { IBodyMeasurement } from "../interface/IBodyMeasurement";
+import type { IDailyStats } from "../interface/IDailyUpdates";
+import type { IBodyMeasurement } from "../interface/IBodyMeasurement";
 
 const DATE_FMT = "DD-MM-YYYY";
 
@@ -43,7 +43,7 @@ const MAX_LOOKBACK_DAYS = 30;
  * lib/dailyUpdateStatus.ts. Duplicated (not imported) because that helper's
  * signature is admin-shaped (IUpdatesForUser + an explicit reviewDate to
  * match against); this just needs "does this row have everything filled". */
-function isRowComplete(row: IDailyStats): boolean {
+export function isRowComplete(row: IDailyStats): boolean {
   return (
     row.Steps != null &&
     row.Water != null &&
@@ -52,6 +52,31 @@ function isRowComplete(row: IDailyStats): boolean {
     row.Weight != null &&
     row.Sleep != null
   );
+}
+
+export function trackerWeek(rows: IDailyStats[], selected: Date, today = new Date()) {
+  const records = new Map(rows.map(row => [row.DayDate || row.Day, row]));
+  const start = moment(selected).startOf("isoWeek");
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = start.clone().add(index, "days");
+    const key = date.format(DATE_FMT);
+    const row = records.get(key);
+    const status = date.isAfter(today, "day") ? "Future" : !row ? "Not logged" :
+      isRowComplete(row) ? "Complete" : "Partial";
+    return { date, key, status };
+  });
+  const cursor = moment(today).startOf("day");
+  const complete = () => {
+    const row = records.get(cursor.format(DATE_FMT));
+    return row && isRowComplete(row);
+  };
+  if (!complete()) cursor.subtract(1, "day");
+  let streak = 0;
+  while (complete()) {
+    streak++;
+    cursor.subtract(1, "day");
+  }
+  return { days, streak, count: days.filter(day => day.status === "Complete").length };
 }
 
 /**
