@@ -1,6 +1,6 @@
 import React from "react";
 import moment from "moment";
-import { CheckCheck, Eye } from "lucide-react";
+import { CheckCheck, Eye, Footprints, Droplets, Moon, Scale, Utensils, Dumbbell } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { IDailyStats } from "../../interface/IDailyUpdates";
 import { getDailyUpdate, acknowledgeDailyUpdate } from "../../services/UpdateServices";
@@ -35,22 +35,26 @@ export default function UserDailyDetailView({userId}:{userId:number}) {
       const workout=day.WorkOut_Follow??day.WorkOut;
       const sleep=sleepSummary(day.SleepDetails);
       const label=date(day).isValid()?date(day).format("ddd, D MMM YYYY"):"Date unavailable";
-      return <article key={day.IdStats??label+index}>
+      return <article className="cr-log" key={day.IdStats??label+index}>
         <div className="cr-heading">
-          <div><small>Day {days.length-index}</small><h3>{label}</h3></div>
+          <div className="cr-log-title">
+            <time>{date(day).isValid()?date(day).format("DD"):"–"}<span>{date(day).isValid()?date(day).format("MMM"):""}</span></time>
+            <div><small>Day {days.length-index}</small><h3>{date(day).isValid()?date(day).format("dddd, YYYY"):label}</h3></div>
+          </div>
           {!day.IdStats?<small>No check-in</small>:day.SeenByCoach?
             <small title={day.SeenAt}><CheckCheck size={16}/> Seen {day.SeenAt&&moment(day.SeenAt).format("D MMM, h:mm a")}</small>:
             <button disabled={mark.isPending} onClick={()=>mark.mutate(day)} title="Mark as seen and notify client"><Eye size={16}/> Mark seen</button>}
         </div>
         {!!day.IdStats&&<>
           <div className="cr-values">
-            <div><small>Steps</small>{day.Steps!=null?Number(day.Steps).toLocaleString():"—"}</div>
-            <div><small>Water</small>{day.Water!=null?day.Water+" L":"—"}</div>
-            <div><small>Sleep</small>{day.Sleep!=null?day.Sleep+" h":"—"}{sleep&&<small>{sleep}</small>}</div>
-            <div><small>Weight</small>{day.Weight!=null?day.Weight+" kg":"—"}</div>
-            <div><small>Diet</small>{day.Diet_Follow?<DietAdherenceBadge rating={day.Diet_Follow}/>:"—"}</div>
-            <div><small>Workout</small>{workout!=null?workout+"/5":"—"}</div>
+            <div><small><Footprints size={16}/>Steps</small>{day.Steps!=null?Number(day.Steps).toLocaleString():"—"}</div>
+            <div><small><Droplets size={16}/>Water</small>{day.Water!=null?day.Water+" L":"—"}</div>
+            <div><small><Moon size={16}/>Sleep</small>{day.Sleep!=null?day.Sleep+" h":"—"}</div>
+            <div><small><Scale size={16}/>Weight</small>{day.Weight!=null?day.Weight+" kg":"—"}</div>
+            <div><small><Utensils size={16}/>Diet</small>{day.Diet_Follow?<DietAdherenceBadge rating={day.Diet_Follow}/>:"—"}</div>
+            <div><small><Dumbbell size={16}/>Workout</small>{workout!=null?workout+"/5":"—"}</div>
           </div>
+          {sleep&&<p><b>Sleep</b> {sleep}</p>}
           {day.Notes?.trim()&&<p><b>Notes</b> {day.Notes}</p>}
         </>}
       </article>;

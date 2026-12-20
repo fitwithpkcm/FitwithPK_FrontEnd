@@ -78,3 +78,112 @@
   .cp-title button:not([aria-label]) svg {display:none}
   .cp-title {flex-wrap:wrap}
 }
+
+.cp-editor[role=dialog],.cf-dialog[role=dialog]{background:#f2f7f6;color:#12383a;border:0;overflow:hidden;border-radius:22px 22px 0 0;max-height:92dvh}
+.cf-dialog[role=dialog]{width:min(96vw,590px);height:min(740px,90dvh);max-width:590px;border-radius:22px}
+.cw-heading,.cw-footer,.cf-bottom,.cf-tabs,.cw-add,.cf-pick{display:flex;align-items:center;gap:12px}
+.cw-heading,.cw-footer,.cf-bottom,.cf-top{padding:16px 20px;flex-shrink:0}
+.cw-heading{padding-top:10px}
+.cw-heading i,.cf-pick i{background:#123c3c;color:#c1fa63;border-radius:14px;display:grid;place-items:center;width:46px;height:46px}
+.cw-heading small,.cf-tip{font-size:13px;font-weight:600;color:#52716c}
+.cw-heading h2,.cf-top h2{font-size:21px;font-weight:750;letter-spacing:-.03em}
+.cw-heading button{margin-left:auto;background:white;border-radius:50%;padding:10px}
+.cw-body{overflow-y:auto;min-height:0;padding:0 16px 12px}
+.cw-body section,.cf-food{background:white;border:1px solid #dce8e5;border-radius:16px;padding:16px;margin-bottom:10px}
+.cw-fields{display:grid;grid-template-columns:1.55fr 1fr;gap:12px}
+.cw-body label{display:block;color:#365653;font-size:13px;font-weight:600;min-width:0}
+.cw-body label span{font-size:11px;color:#667e7b;margin-left:4px}
+.cw-body input,.cw-body textarea,.cf-top input,.cf-food input,.cf-food select{background:#f8fbfa;color:#122b2e;border:1px solid #d5e5e0;border-radius:11px;font-size:15px;font-weight:500;min-height:42px}
+.cw-body label input,.cw-body textarea{margin-top:5px;width:100%;min-width:0}
+.cw-body textarea{padding:9px 12px;resize:vertical;display:block}
+.cw-fields+label{margin-top:12px}
+.cw-body .cp-presets{flex-wrap:wrap;gap:6px;padding:12px 0 16px}
+.cw-body .cp-presets button{padding:8px 11px}
+.cw-body h3{font-size:16px;font-weight:700;margin-bottom:12px}
+.cw-body h3 span{font-size:13px;background:#def4ed;padding:4px 8px;border-radius:9px}
+.cw-add{margin-top:12px}
+.cw-add button{display:flex;align-items:center;gap:12px;padding:16px;flex:1;background:#edf5f3;border-radius:14px;text-align:left;font-size:14px;font-weight:650}
+.cw-add button:first-child{background:#143c3c;color:white}
+.cw-add button:first-child svg{color:#c1fa63}
+.cw-add small,.cw-footer small,.cf-bottom small,.cf-pick small{display:block;font-weight:450;font-size:12px;opacity:.82;margin-top:3px}
+.cw-footer,.cf-bottom{border-top:1px solid #dce8e5;background:white;font-size:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.cw-footer>div,.cf-bottom>div{flex:1}
+.cw-footer .cp-save{width:55%;box-shadow:none}
+.cf-top{background:#123c3c;color:white}
+.cf-top h2{text-align:left;color:white}
+.cf-dialog[role=dialog]>button.absolute{color:white;opacity:1}
+.cf-tabs{background:#ffffff14;padding:4px;border-radius:13px;margin:12px 0;gap:4px}
+.cf-tabs button,.cf-bottom button{padding:10px;border-radius:10px;font-size:13px;font-weight:650}
+.cf-tabs button{flex:1}
+.cf-tabs [aria-pressed=true]{color:#102b2d;background:#c1fa63}
+.cf-dialog button:disabled{opacity:.55}
+.cf-top input{padding-right:36px}
+.cf-top button[aria-pressed].rounded-full{background:#ffffff17;color:#e8f7f4;padding:7px 11px}
+.cf-top button[aria-pressed=true].rounded-full{background:white;color:#123c3c}
+.cf-results{min-height:0;background:#f2f7f6}
+.cf-food{padding:0;margin:0 0 7px}
+.cf-food[data-selected=true]{border-color:#0c8872;background:#f4fffb}
+.cf-pick{width:100%;text-align:left;padding:13px;font-size:14px}
+.cf-pick span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cf-pick span:nth-child(2){text-align:right;font-size:13px}
+.cf-pick i{width:34px;height:34px;border-radius:50%;background:#e5f4ef;color:#07695e;flex:none}
+.cf-pick[aria-pressed=true] i,.cf-bottom button:last-child{background:#096b5e;color:white}
+.cf-pick:hover{background:#0b695d09}
+.cf-tip{padding:10px}
+.cf-tip button{text-decoration:underline}
+.cf-bottom button:last-child{padding:13px 20px}
+@media(max-width:540px){
+.cw-fields{grid-template-columns:1fr}
+.cw-body{padding-inline:9px}
+.cw-body section{padding:12px}
+.cw-add{gap:6px}
+.cw-add button{padding:12px 6px;flex-direction:column;text-align:center;gap:6px;font-size:13px}
+.cw-add small{display:none}
+.cw-heading,.cw-footer,.cf-bottom,.cf-top{padding-inline:12px}
+.cf-bottom,.cf-pick{gap:6px;font-size:13px}
+.cf-pick{padding:12px 8px}
+.cf-pick small,.cf-bottom small{font-size:11px}
+.cf-bottom button:last-child{padding-inline:10px}
+.cf-tabs button{padding-inline:3px}
+.cf-dialog[role=dialog]{max-height:calc(100dvh - 32px)}
+}
+
+.cp-title .wp-library{background:#c1fa63;color:#11292c}
+.wp-switch,.wp-tools{display:flex;align-items:center;gap:8px}
+.wp-switch{margin-top:12px;background:#ffffff10;border-radius:14px;padding:4px;gap:4px}
+.wp-switch button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;padding:10px 4px;color:#d4e6e5;font-size:13px;font-weight:650;border-radius:11px}
+.wp-switch svg{width:16px;height:16px}
+.wp-switch small{font-size:11px;background:#74979530;border-radius:7px;padding:1px 5px}
+.wp-switch [aria-pressed=true]{color:#123c3c;background:white}
+.wp-tools>button{width:auto;padding-inline:15px}
+.cp-workouts main .bg-blue-600,.wp-form .bg-blue-600{background:#096b5e}
+.cp-workouts main .bg-blue-600:hover,.wp-form .bg-blue-600:hover{background:#10564e}
+.cp-workouts main input:not([type=checkbox]),.wp-form :is(input:not([type=checkbox]),select,textarea){
+ background:white;color:#133538;min-height:44px;min-width:0;border:1px solid #cededa;border-radius:12px;font-size:15px;box-shadow:none
+}
+.wp-form :is(input,textarea,select):focus,.cp-workouts main input:focus{outline:2px solid #088574;outline-offset:1px;box-shadow:none}
+.wp-form label{color:#355755;font-size:12px;font-weight:600}
+.wp-form[role=dialog]{background:#f4f8f7;color:#12383a;border:0;border-radius:20px;max-height:90dvh;overflow-y:auto}
+.wp-form.wp-drawer{max-width:760px;margin-inline:auto;border-radius:22px 22px 0 0}
+.wp-form h2{color:#12383a;font-weight:750;font-size:19px}
+.wp-form h2 svg{color:#08796c}
+.wp-exercise[role=dialog]{display:flex;flex-direction:column;max-width:540px;width:min(96vw,540px);padding:20px;overflow:hidden}
+.wp-exercise-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow-y:auto;padding:4px}
+.wp-exercise-fields>div:not(:nth-child(2),:nth-child(3)){grid-column:1/-1}
+.wp-exercise-fields>.grid{padding:10px;background:#e6f1ee;border-radius:14px}
+.wp-exercise-fields label{display:block}
+.wp-exercise-fields input,.wp-exercise-fields select{width:100%}
+.wp-exercise-fields+div{flex-direction:row;flex-shrink:0}
+.wp-exercise-fields+div button{flex:1;min-height:44px;border-radius:12px}
+.cp-workouts .cp-directory label{border-radius:14px;padding:0 14px}
+.cp-workouts main .cp-directory label input{border:0;outline:none;background:transparent;min-height:48px}
+.cp-workouts .cp-directory label:focus-within{box-shadow:0 0 0 2px #08796c}
+@media(max-width:540px){
+.wp-switch button{font-size:12px;gap:4px}
+.wp-tools>button{font-size:12px;padding-inline:9px}
+.wp-exercise[role=dialog]{padding:14px}
+.wp-exercise-fields{gap:9px}
+.wp-exercise-fields label{font-size:11px}
+.wp-form :is(input,select,textarea){font-size:16px}
+.wp-switch small{font-size:10px}
+}

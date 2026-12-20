@@ -22,11 +22,11 @@ import { IUser } from "../../interface/models/User";
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function fullName(u: IUser) {
+function fullName(u: Partial<IUser>) {
   return [u.FirstName, u.LastName].filter(Boolean).join(" ") || `User #${u.IdUser}`;
 }
 
-function initials(u: IUser) {
+function initials(u: Partial<IUser>) {
   const f = u.FirstName?.[0] ?? "";
   const l = u.LastName?.[0] ?? "";
   return (f + l).toUpperCase() || "?";
@@ -59,7 +59,7 @@ function buildMessages(thread: IMealQuery[]): ChatMsg[] {
 // ── ThreadView ────────────────────────────────────────────────────────────────
 
 interface ThreadViewProps {
-  client: IUser;
+  client: Partial<IUser>;
   onBack: () => void;
 }
 

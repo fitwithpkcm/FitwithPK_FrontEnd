@@ -203,11 +203,13 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
   const [cart,   setCart]   = useState<Map<string, CartEntry>>(new Map());
   const [query,  setQuery]  = useState("");
   const [catFilter, setCatFilter] = useState<CategoryFilter>("All");
+  const [review,setReview]=useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Reset on open
   useEffect(() => {
     if (open) {
+      setReview(false);
       setCart(new Map());
       setQuery("");
       setCatFilter("All");
@@ -231,6 +233,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
 
   // Cart helpers
   const toggleFood = (food: IFoodAlternative) => {
+    if(cart.size===1 && cart.has(food.name)) setReview(false);
     setCart(prev => {
       const next = new Map(prev);
       if (next.has(food.name)) {
@@ -308,70 +311,28 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
 
   const cartCount = cart.size;
 
-  // Shared renderer for a food row (used both in pinned-selected section and in filtered list)
+  const invalid=Array.from(cart.values()).some(e=>[e,...e.alternatives].some(a=>!(Number(a.qty)>0) || !Number.isFinite(Number(a.qty))));
+  const grams=Array.from(cart.values()).every(e=>e.unit==="g");
+  const calories=Array.from(cart.values()).reduce((sum,e)=>sum+Number(e.qty)*Number(e.food.calories)/100,0);
+  const compact=(n:number)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:1});
   const renderFoodRow = (food: IFoodAlternative, entry?: CartEntry) => {
     const inCart = cart.has(food.name);
-    const factor = entry ? (parseFloat(entry.qty) || 0) / 100 : 1;
-    const kcal    = inCart && entry ? Math.round(food.calories * factor) : food.calories;
-    const protein = inCart && entry ? Math.round(food.protein  * factor * 10) / 10 : food.protein;
-    const carbs   = inCart && entry ? Math.round(food.carbs    * factor * 10) / 10 : food.carbs;
-    const fat     = inCart && entry ? Math.round(food.fat      * factor * 10) / 10 : food.fat;
+    const scaled=entry?.unit==="g";
+    const factor=scaled?Number(entry.qty)/100:1;
     return (
-      <div
-        key={food.name}
-        className={`rounded-xl border transition-all duration-150 ${
-          inCart
-            ? "border-orange-300 bg-orange-50 dark:border-orange-700 dark:bg-orange-950/30"
-            : "border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900 hover:border-gray-200"
-        }`}
-      >
-        <div className="flex items-center gap-2 px-3 py-2.5">
-          <button
-            onClick={() => toggleFood(food)}
-            className={`flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
-              inCart
-                ? "bg-orange-600 border-orange-600"
-                : "border-gray-300 dark:border-gray-600 hover:border-orange-400"
-            }`}
-          >
-            {inCart && <Check className="h-3.5 w-3.5 text-white" />}
-          </button>
-          <div className="flex-1 min-w-0" onClick={() => toggleFood(food)}>
-            <p className={`text-sm font-semibold truncate cursor-pointer ${
-              inCart ? "text-orange-800 dark:text-orange-200" : "text-gray-800 dark:text-gray-200"
-            }`}>
-              {food.name}
-            </p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${CAT_COLOR[food.category ?? "Protein"]}`}>
-                {food.category}
-              </span>
-              <span className="text-[10px] text-gray-400">
-                {kcal} kcal · P:{protein}g · C:{carbs}g · F:{fat}g
-              </span>
-            </div>
-          </div>
-          {!inCart ? (
-            <button
-              onClick={() => toggleFood(food)}
-              className="flex-shrink-0 w-7 h-7 rounded-full bg-orange-100 dark:bg-orange-900/40 flex items-center justify-center hover:bg-orange-200 transition-colors"
-            >
-              <Plus className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-            </button>
-          ) : (
-            <button
-              onClick={() => toggleFood(food)}
-              className="flex-shrink-0 w-7 h-7 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center hover:bg-red-200 transition-colors"
-            >
-              <X className="h-3.5 w-3.5 text-red-500" />
-            </button>
-          )}
-        </div>
+      <div key={food.name} className="cf-food" data-selected={inCart}>
+        <button className="cf-pick" aria-pressed={inCart} aria-label={(inCart?"Remove ":"Select ")+food.name} onClick={()=>toggleFood(food)}>
+          <span><strong>{food.name}</strong>
+            <small>{food.category} · P {compact(food.protein*factor)}g · C {compact(food.carbs*factor)}g · F {compact(food.fat*factor)}g</small>
+          </span>
+          <span><b>{compact(food.calories*factor)} kcal</b><small>{scaled?"portion":"per 100 g"}</small></span>
+          <i>{review?<X size={16}/>:inCart?<Check size={17}/>:<Plus size={17}/>}</i>
+        </button>
         {inCart && entry && (
           <div className="flex items-center gap-2 px-3 pb-2.5 pt-0">
             <span className="text-[10px] text-gray-500 dark:text-gray-400 w-16 flex-shrink-0">Quantity:</span>
             <Input
-              type="number"
+              type="number" aria-label={"Quantity for "+food.name}
               value={entry.qty}
               onChange={e => updateQty(food.name, e.target.value)}
               onClick={e => e.stopPropagation()}
@@ -380,7 +341,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
               className="w-20 h-7 text-sm text-center px-1 bg-white dark:bg-gray-800 border-orange-200 dark:border-orange-700"
             />
             <select
-              value={entry.unit}
+              aria-label={"Unit for "+food.name} value={entry.unit}
               onChange={e => updateUnit(food.name, e.target.value)}
               onClick={e => e.stopPropagation()}
               className="flex-1 h-7 rounded-md border border-orange-200 dark:border-orange-700 bg-white dark:bg-gray-800 text-xs px-1.5 text-gray-900 dark:text-gray-100"
@@ -407,22 +368,16 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="p-0 flex flex-col gap-0 sm:max-w-lg w-full max-h-[85dvh] overflow-hidden rounded-2xl top-4 translate-y-0 sm:top-[50%] sm:translate-y-[-50%]">
+      <DialogContent className="cf-dialog p-0 flex flex-col gap-0 sm:max-w-lg w-full max-h-[85dvh] overflow-hidden rounded-2xl top-4 translate-y-0 sm:top-[50%] sm:translate-y-[-50%]">
 
         {/* ── sticky header ──────────────────────────────────────── */}
-        <div className={`px-4 pt-4 pb-3 ${meta.headerBg} border-b ${meta.borderColor}`}>
-          <DialogHeader className="mb-2 p-0">
-            <DialogTitle className="flex items-center gap-2 text-base pr-8">
-              <span className="text-xl">{meta.emoji}</span>
-              Add foods to <span className={`font-bold ${meta.badgeText}`}>{meta.label}</span>
-              {cartCount > 0 && (
-                <span className="ml-auto flex-shrink-0 bg-orange-600 text-white text-[11px] font-bold px-2 py-0.5 rounded-full">
-                  {cartCount} selected
-                </span>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-
+        <div className="cf-top">
+          <DialogHeader><DialogTitle>{meta.label}</DialogTitle></DialogHeader>
+          <div className="cf-tabs">
+            <button aria-pressed={!review} onClick={()=>setReview(false)}>1 · Choose foods</button>
+            <button disabled={!cartCount} aria-pressed={review} onClick={()=>setReview(true)}>2 · Portions ({cartCount})</button>
+          </div>
+          {!review&&<>
           {/* search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -444,7 +399,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
           <div className="flex gap-2 mt-2 overflow-x-auto pb-0.5 scrollbar-none">
             {(["All", "Protein", "Carbs", "Fat", "Fruit"] as CategoryFilter[]).map(cat => (
               <button
-                key={cat}
+                key={cat} aria-pressed={catFilter===cat}
                 onClick={() => setCatFilter(cat)}
                 className={`flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition-all ${
                   catFilter === cat
@@ -463,10 +418,11 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
               </button>
             ))}
           </div>
+          </>}
         </div>
 
         {/* ── food list ───────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1 bg-gray-50 dark:bg-gray-950">
+        <div key={review?"portions":query+catFilter} className="cf-results flex-1 overflow-y-auto px-3 py-2 space-y-1 bg-gray-50 dark:bg-gray-950">
           {foodDbLoading && (
             <div className="text-center py-10 text-sm text-gray-400">Loading food database…</div>
           )}
@@ -480,63 +436,19 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
             </div>
           )}
 
-          {/* ── selected foods pinned at top (always visible regardless of search) ── */}
-          {cartCount > 0 && (
-            <>
-              <p className="text-[10px] font-bold text-orange-600 dark:text-orange-400 uppercase tracking-wide px-1 pt-1 pb-1.5">
-                ✓ Selected ({cartCount}) — search more to add
-              </p>
-              {Array.from(cart.values()).map(entry => renderFoodRow(entry.food, entry))}
-              {filtered.some(f => !cart.has(f.name)) && (
-                <div className="border-t border-dashed border-gray-200 dark:border-gray-700 my-1" />
-              )}
-            </>
-          )}
-
-          {/* ── search results (exclude already-selected items to avoid duplicates) ── */}
-          {!foodDbLoading && !foodDbError && foodDb.length > 0 && filtered.filter(f => !cart.has(f.name)).length === 0 && cartCount === 0 && (
-            <div className="text-center py-10 text-sm text-gray-400">
-              No foods match <strong>"{query}"</strong>
-              {catFilter !== "All" && <> in <strong>{catFilter}</strong> — try <button className="text-blue-500 underline" onClick={() => setCatFilter("All")}>All categories</button></>}.
-            </div>
-          )}
-
-          {filtered.filter(f => !cart.has(f.name)).map(food => renderFoodRow(food))}
+          {review?<>
+            <p className="cf-tip">Adjust quantities and add optional swaps.</p>
+            {Array.from(cart.values()).map(e=>renderFoodRow(e.food,e))}
+          </>:<>
+            {!foodDbLoading&&!foodDbError&&foodDb.length>0&&!filtered.length&&<p className="cf-tip">No matches. <button onClick={()=>{setQuery("");setCatFilter("All")}}>Clear filters</button></p>}
+            {filtered.map(f=>renderFoodRow(f))}
+          </>}
         </div>
 
-        {/* ── sticky footer ───────────────────────────────────────── */}
-        <div className={`border-t px-4 py-3 bg-white dark:bg-gray-900 ${meta.borderColor}`}>
-          {cartCount > 0 && (
-            <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-              <ShoppingBasket className="h-3.5 w-3.5 text-orange-600 flex-shrink-0" />
-              <span className="text-xs font-semibold text-orange-700 dark:text-orange-300">
-                {cartCount} food{cartCount !== 1 ? "s" : ""} selected:
-              </span>
-              {Array.from(cart.values()).map(e => (
-                <span
-                  key={e.food.name}
-                  className="text-[10px] bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-full"
-                >
-                  {e.food.name} · {e.qty} {e.unit}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <DialogFooter className="flex-row gap-2 sm:justify-between p-0">
-            <Button variant="outline" size="sm" className="flex-1" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              className="flex-[2]"
-              onClick={handleConfirm}
-              disabled={cartCount === 0}
-            >
-              <Check className="h-4 w-4 mr-1.5" />
-              Add {cartCount > 0 ? `${cartCount} food${cartCount !== 1 ? "s" : ""}` : "foods"} to {meta.label}
-            </Button>
-          </DialogFooter>
+        <div className="cf-bottom">
+          <div><b>{cartCount} selected</b><small>{review&&invalid?"Enter positive quantities":cartCount&&grams?Math.round(calories)+" kcal":review?"Check units":"Select multiple foods"}</small></div>
+          <button onClick={()=>review?setReview(false):onClose()}>{review?"Back":"Cancel"}</button>
+          <button disabled={!cartCount||(review&&invalid)} onClick={()=>review?handleConfirm():setReview(true)}>{review?"Add to "+meta.label:"Review portions"}</button>
         </div>
       </DialogContent>
     </Dialog>

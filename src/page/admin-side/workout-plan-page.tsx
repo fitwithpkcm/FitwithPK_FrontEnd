@@ -424,7 +424,7 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col p-0 gap-0">
+      <DialogContent className="wp-form max-w-lg max-h-[85vh] flex flex-col p-0 gap-0">
         <div className="px-5 pt-5 pb-3 flex-shrink-0">
           <DialogHeader className="p-0">
             <DialogTitle className="text-lg font-bold text-gray-900 dark:text-white">Exercises</DialogTitle>
@@ -519,8 +519,8 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
 
 // ── Workout Editor Drawer ─────────────────────────────────────────
 
-function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
-  open: boolean; initial: IWorkout | null; saving: boolean;
+function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
+  clientName:string; open: boolean; initial: IWorkout | null; saving: boolean;
   library: IExerciseLibraryItem[]; onLibraryRefresh: () => void;
   onClose: () => void; onSave: (w: IWorkout) => void;
 }) {
@@ -539,6 +539,7 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
     setWorkout(w => w ? { ...w, Exercises: [...w.Exercises, ...items] } : w);
 
   const handleSave = () => {
+    if (!moment(workout.ScheduledDate,"DD-MM-YYYY",true).isValid()) {toast.error("Choose a scheduled date");return;}
     if (!workout.WorkoutName.trim()) { toast.error("Workout name required"); return; }
     if (workout.Exercises.length === 0) { toast.error("Add at least one exercise"); return; }
     for (const ex of workout.Exercises) if (!ex.ExerciseName.trim()) { toast.error("All exercises need a name"); return; }
@@ -548,68 +549,37 @@ function WorkoutEditorDrawer({ open, initial, saving, library, onLibraryRefresh,
   return (
     <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
       <DrawerContent className="cp-editor bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 pb-3">
-          <h2 className="text-base font-bold text-gray-900 dark:text-white">
-            {workout.IdWorkout ? "Edit Workout" : "New Workout"}
-          </h2>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600">
-            <X className="h-5 w-5" />
-          </button>
+        <div className="cw-heading">
+          <i><Dumbbell/></i><div><small>{clientName}</small><h2>{workout.IdWorkout?"Edit workout":"New workout"}</h2></div>
+          <button aria-label="Close workout" onClick={onClose}><X size={20}/></button>
         </div>
-
-        <div className="overflow-y-auto px-5 space-y-3 pb-6">
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Workout Name *</label>
-            <Input placeholder="e.g. Upper Body Strength" value={workout.WorkoutName}
-              onChange={e => setField("WorkoutName", e.target.value)} />
-            {!workout.IdWorkout && <div className="cp-presets">{WORKOUT_TYPES.filter(type=>type!=="Rest Day").map(type=><button key={type} aria-pressed={workout.WorkoutName===type} onClick={()=>setField("WorkoutName",type)}>{type}</button>)}</div>}
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Scheduled Date *</label>
-            <Input type="date" value={fmtToDateInput(workout.ScheduledDate)}
-              onChange={e => setField("ScheduledDate", dateInputToFmt(e.target.value))} />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Coach Notes</label>
-            <Input placeholder="Notes for this session..." value={workout.Notes ?? ""}
-              onChange={e => setField("Notes", e.target.value)} />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold text-gray-600 dark:text-gray-400">
-                Exercises <span className="text-gray-400">({workout.Exercises.length})</span>
-              </label>
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => setBrowserOpen(true)}
-                  className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-full transition-colors">
-                  <BookOpen className="h-3 w-3" /> Browse Library
-                </button>
-                <button onClick={addEx}
-                  className="flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 rounded-full transition-colors">
-                  <Plus className="h-3 w-3" /> Add
-                </button>
-              </div>
+        <div className="cw-body">
+          <section>
+            <div className="cw-fields">
+              <label>Workout name<Input placeholder="Name your session" value={workout.WorkoutName} onChange={e=>setField("WorkoutName",e.target.value)}/></label>
+              <label>Scheduled date<Input type="date" value={fmtToDateInput(workout.ScheduledDate)} onChange={e=>setField("ScheduledDate",e.target.value?dateInputToFmt(e.target.value):"")}/></label>
             </div>
-            {library.length > 0 && (
-              <p className="text-[10px] text-gray-400 dark:text-gray-500 mb-2 flex items-center gap-1">
-                <BookOpen className="h-3 w-3" />
-                Type a name to pick from your exercise library, or enter a custom name.
-              </p>
-            )}
+            {!workout.IdWorkout&&<div className="cp-presets">{WORKOUT_TYPES.filter(type=>type!=="Rest Day").map(type=>
+              <button key={type} aria-pressed={workout.WorkoutName===type} onClick={()=>setField("WorkoutName",type)}>{type}</button>)}</div>}
+            <label>Coach notes <span>Optional</span>
+              <textarea rows={2} placeholder="Focus, tempo or rest instructions" value={workout.Notes??""} onChange={e=>setField("Notes",e.target.value)}/>
+            </label>
+          </section>
+          <section>
+            <h3>Exercises <span>{workout.Exercises.length}</span></h3>
             <div className="space-y-2">
-              {workout.Exercises.length === 0 ? (
-                <button onClick={()=>library.length?setBrowserOpen(true):addEx()}
-                  className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-600 text-gray-400 hover:border-blue-300 hover:text-blue-500 flex flex-col items-center gap-2 transition-colors">
-                  <Plus className="h-6 w-6" />
-                  <span className="text-sm">{library.length?"Choose exercises from library":"Add your first exercise"}</span>
-                </button>
-              ) : workout.Exercises.map((ex, i) => (
+              {workout.Exercises.map((ex,i)=>(
                 <ExerciseEditorRow key={i} ex={ex} index={i} library={library} onChange={changeEx} onRemove={removeEx} />
               ))}
             </div>
-          </div>
-
+            <div className="cw-add">
+              <button onClick={()=>setBrowserOpen(true)}><BookOpen size={19}/><span>Browse library<small>Select multiple exercises</small></span></button>
+              <button onClick={addEx}><Plus size={19}/><span>Custom exercise<small>Enter your own movement</small></span></button>
+            </div>
+          </section>
+        </div>
+        <div className="cw-footer">
+          <div><b>{workout.Exercises.length} exercises</b><small>{workout.Exercises.reduce((total,e)=>total+Number(e.Sets||0),0)} total sets</small></div>
           <button onClick={handleSave} disabled={saving}
             className="cp-save w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
             {saving
@@ -688,7 +658,7 @@ function LibraryManager({ library, onRefresh }: {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input placeholder="Search exercises…" value={search} onChange={e => setSearch(e.target.value)}
+            <Input aria-label="Search exercises" placeholder="Search exercises…" value={search} onChange={e => setSearch(e.target.value)}
               className="pl-9 bg-white dark:bg-gray-800" />
           </div>
           <button onClick={() => { setEditItem(blankLibraryItem()); setEditOpen(true); }}
@@ -747,7 +717,7 @@ function LibraryManager({ library, onRefresh }: {
 
       {/* Add / Edit Dialog */}
       <Dialog open={editOpen} onOpenChange={v => { if (!v) setEditOpen(false); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="wp-form wp-exercise max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-blue-500" />
@@ -755,15 +725,15 @@ function LibraryManager({ library, onRefresh }: {
             </DialogTitle>
           </DialogHeader>
           {editItem && (
-            <div className="space-y-3 py-1">
+            <div className="wp-exercise-fields">
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Exercise Name *</label>
-                <Input placeholder="e.g. Bench Press" value={editItem.ExerciseName}
+                  <Input aria-label="Exercise Name" placeholder="e.g. Bench Press" value={editItem.ExerciseName}
                   onChange={e => setEditItem({ ...editItem, ExerciseName: e.target.value })} />
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Category</label>
-                <select value={editItem.Category ?? ""}
+                  <select aria-label="Category" value={editItem.Category ?? ""}
                   onChange={e => setEditItem({ ...editItem, Category: e.target.value })}
                   className="w-full h-9 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md px-2 text-gray-800 dark:text-gray-200">
                   <option value="">— Select category —</option>
@@ -772,7 +742,7 @@ function LibraryManager({ library, onRefresh }: {
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Muscle Group</label>
-                <select value={editItem.MuscleGroup ?? ""}
+                  <select aria-label="Muscle Group" value={editItem.MuscleGroup ?? ""}
                   onChange={e => setEditItem({ ...editItem, MuscleGroup: e.target.value || undefined })}
                   className="w-full h-9 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md px-2 text-gray-800 dark:text-gray-200">
                   <option value="">— Select muscle group —</option>
@@ -781,25 +751,25 @@ function LibraryManager({ library, onRefresh }: {
               </div>
               <div>
                 <label className="text-xs text-gray-500 block mb-1">Equipment</label>
-                <Input placeholder="e.g. Barbell, Dumbbell, Body Weight" value={editItem.Equipment ?? ""}
+                  <Input aria-label="Equipment" placeholder="e.g. Barbell, Dumbbell, Body Weight" value={editItem.Equipment ?? ""}
                   onChange={e => setEditItem({ ...editItem, Equipment: e.target.value || undefined })} />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="text-[10px] text-gray-500 block mb-1">Default Sets</label>
-                  <Input type="number" min={1} value={editItem.DefaultSets}
+                  <Input aria-label="Default Sets" type="number" min={1} value={editItem.DefaultSets}
                     onChange={e => setEditItem({ ...editItem, DefaultSets: parseInt(e.target.value)||1 })}
                     className="h-8 text-sm text-center" />
                 </div>
                 <div>
                   <label className="text-[10px] text-gray-500 block mb-1">Default Reps</label>
-                  <Input type="number" min={1} value={editItem.DefaultReps}
+                  <Input aria-label="Default Reps" type="number" min={1} value={editItem.DefaultReps}
                     onChange={e => setEditItem({ ...editItem, DefaultReps: parseInt(e.target.value)||1 })}
                     className="h-8 text-sm text-center" />
                 </div>
                 <div>
                   <label className="text-[10px] text-gray-500 block mb-1">Weight</label>
-                  <Input type="number" min={0} placeholder="—" value={editItem.DefaultWeight ?? ""}
+                  <Input aria-label="Weight" type="number" min={0} placeholder="—" value={editItem.DefaultWeight ?? ""}
                     onChange={e => setEditItem({ ...editItem, DefaultWeight: parseFloat(e.target.value)||undefined })}
                     className="h-8 text-sm text-center" />
                 </div>
@@ -807,7 +777,7 @@ function LibraryManager({ library, onRefresh }: {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="text-[10px] text-gray-500 block mb-1">Unit</label>
-                  <select value={editItem.WeightUnit ?? "kg"}
+                  <select aria-label="Unit" value={editItem.WeightUnit ?? "kg"}
                     onChange={e => setEditItem({ ...editItem, WeightUnit: e.target.value as any })}
                     className="w-full h-8 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md px-2 text-gray-800 dark:text-gray-200">
                     {WEIGHT_UNITS.map(u => <option key={u}>{u}</option>)}
@@ -815,14 +785,14 @@ function LibraryManager({ library, onRefresh }: {
                 </div>
                 <div>
                   <label className="text-[10px] text-gray-500 block mb-1">Rest (sec)</label>
-                  <Input type="number" min={0} placeholder="Optional" value={editItem.RestSeconds ?? ""}
+                  <Input aria-label="Rest (sec)" type="number" min={0} placeholder="Optional" value={editItem.RestSeconds ?? ""}
                     onChange={e => setEditItem({ ...editItem, RestSeconds: parseInt(e.target.value)||undefined })}
                     className="h-8 text-sm" />
                 </div>
               </div>
               <div>
                 <label className="text-[10px] text-gray-500 block mb-1">Video URL</label>
-                <Input placeholder="https://…" value={editItem.VideoUrl ?? ""}
+                  <Input aria-label="Video URL" placeholder="https://…" value={editItem.VideoUrl ?? ""}
                   onChange={e => setEditItem({ ...editItem, VideoUrl: e.target.value || undefined })}
                   className="h-8 text-sm" />
               </div>
@@ -897,7 +867,7 @@ function LogViewerDialog({ open, workout, logs, setLogs, onClose }: {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-md p-0 gap-0 max-h-[85vh] overflow-y-auto">
+      <DialogContent className="wp-form max-w-md p-0 gap-0 max-h-[85vh] overflow-y-auto">
         <DialogHeader className="px-5 py-4 border-b border-gray-200 dark:border-gray-700">
           <DialogTitle className="flex items-center gap-2">
             <Eye className="h-4 w-4 text-blue-500" />
@@ -1079,7 +1049,7 @@ function RescheduleDialog({ open, workout, saving, onClose, onConfirm }: {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="wp-form max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRightLeft className="h-4 w-4 text-amber-500" /> Reschedule Workout
@@ -1152,7 +1122,7 @@ function ManageTypesDialog({ open, types, onClose, onChange }: {
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-sm max-h-[85vh] flex flex-col">
+      <DialogContent className="wp-form max-w-sm max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Pencil className="h-4 w-4 text-blue-500" /> Manage Workout Types
@@ -1253,7 +1223,7 @@ function TemplateEditorDrawer({ open, initial, saving, library, onLibraryRefresh
 
   return (
     <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
+      <DrawerContent className="wp-form wp-drawer bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
         <div className="flex items-center justify-between px-5 pb-3">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">
             {tpl.IdTemplate ? "Edit Template" : "New Template"}
@@ -1276,7 +1246,7 @@ function TemplateEditorDrawer({ open, initial, saving, library, onLibraryRefresh
           </div>
           <div>
             <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Notes</label>
-            <Input placeholder="Optional notes for this template..." value={tpl.Notes ?? ""} onChange={e => setField("Notes", e.target.value)} />
+            <Input aria-label="Template notes" placeholder="Focus, equipment or coaching cues" value={tpl.Notes ?? ""} onChange={e => setField("Notes", e.target.value)} />
           </div>
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -1354,8 +1324,10 @@ function TemplateManager({ templates, library, onRefresh, onLibraryRefresh }: {
 
   const saving = createMut.isPending || updateMut.isPending;
 
+  const [query,setQuery]=useState("");
   const grouped: Record<string, IWorkoutTemplate[]> = {};
   templates.forEach(t => {
+    if(![t.TemplateName,t.Category,...(t.Exercises??[]).map(e=>e.ExerciseName)].join(" ").toLowerCase().includes(query.trim().toLowerCase()))return;
     const cat = t.Category || 'Uncategorised';
     (grouped[cat] = grouped[cat] ?? []).push(t);
   });
@@ -1363,11 +1335,18 @@ function TemplateManager({ templates, library, onRefresh, onLibraryRefresh }: {
   return (
     <>
       <div className="space-y-3">
+        <div className="wp-tools">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16}/>
+            <Input className="pl-9" type="search" aria-label="Search templates" placeholder="Search templates or exercises" value={query} onChange={e=>setQuery(e.target.value)}/>
+          </div>
         <button
           onClick={() => { setEditing(createBlankTemplate()); setEditorOpen(true); }}
           className="w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition-colors shadow-sm">
-          <Plus className="h-4 w-4" /> New Template
+          <Plus className="h-4 w-4" /> New template
         </button>
+        </div>
+        {!!templates.length&&!Object.keys(grouped).length&&<p>No matching templates. <button className="underline" onClick={()=>setQuery("")}>Clear search</button></p>}
 
         {templates.length === 0 ? (
           <div className="flex flex-col items-center py-16 text-center border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-xl">
@@ -1552,7 +1531,7 @@ function DayAssignDrawer({ open, date, existingWorkouts, saving, templates, sele
 
   return (
     <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[85vh]">
+      <DrawerContent className="wp-form wp-drawer bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[85vh]">
         <div className="flex items-center justify-between px-5 pb-3">
           <div>
             <h2 className="text-base font-bold text-gray-900 dark:text-white">
@@ -1755,7 +1734,7 @@ function CopyWeekDialog({ open, weekStart, dayWorkouts, selectedClient, onClose,
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="wp-form max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Copy className="h-4 w-4 text-blue-500" /> Copy Weekly Plan
@@ -1803,11 +1782,12 @@ function CopyWeekDialog({ open, weekStart, dayWorkouts, selectedClient, onClose,
 
 const DAY_LABELS_PLANNER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function WeeklyPlannerTab({ selectedClient, library }: {
+function WeeklyPlannerTab({ selectedClient, library, date }: {
+  date:string;
   selectedClient: number | null;
   library: IExerciseLibraryItem[];
 }) {
-  const [plannerWeek, setPlannerWeek] = useState(ddmmyyyy(moment().startOf('isoWeek')));
+  const [plannerWeek, setPlannerWeek] = useState(()=>ddmmyyyy(moment(date,'DD-MM-YYYY').startOf('isoWeek')));
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignDate, setAssignDate] = useState('');
   const [copyOpen, setCopyOpen] = useState(false);
@@ -1992,7 +1972,7 @@ function RecentlyDeletedDrawer({ open, workouts, restoringId, onClose, onRestore
 }) {
   return (
     <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[80vh]">
+      <DrawerContent className="wp-form wp-drawer bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[80vh]">
         <div className="flex items-center justify-between px-5 pb-3">
           <h2 className="text-base font-bold text-gray-900 dark:text-white">Recently Deleted</h2>
           <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600">
@@ -2034,7 +2014,9 @@ export default function AdminWorkoutPlanPage() {
   const {user}=useAuth();
   useEffect(() => { setBaseUrl(BASE_URL); }, []);
 
-  const [pageTab, setPageTab]               = useState<"workouts"|"templates"|"library"|"weekly"|"progress">("workouts");
+  const [clientView,setClientView]=useState<"workouts"|"weekly"|"progress">("workouts");
+  const [resource,setResource]=useState<"templates"|"library"|null>(null);
+  const pageTab=resource??clientView;
   const [selectedClient, setSelectedClient] = useState<number|null>(null);
   const [selectedDate, setSelectedDate]     = useState<string>(window.history.state?.usr?.plannerDate ?? ddmmyyyy(moment()));
   const [editorOpen, setEditorOpen]         = useState(false);
@@ -2174,10 +2156,20 @@ export default function AdminWorkoutPlanPage() {
     <div className="cp-page cp-workouts">
       <header className="cp-header">
         <div className="cp-title">
-          <h1><Dumbbell size={21}/> Workouts</h1>
-          {selectedClient && pageTab==="workouts" && <button onClick={()=>setDeletedOpen(true)}><RotateCcw size={15}/>Recently deleted</button>}
+          {resource?<><button aria-label="Back to workouts" onClick={()=>setResource(null)}><ChevronLeft size={18}/></button><h1>Workout library</h1></>:
+            <><h1><Dumbbell size={21}/> Workouts</h1>
+              {selectedClient && pageTab==="workouts" && <button aria-label="Recently deleted" title="Recently deleted" onClick={()=>setDeletedOpen(true)}><RotateCcw size={17}/></button>}
+              <button className="wp-library" onClick={()=>setResource("templates")}><BookOpen size={16}/>Library</button></>}
         </div>
-        {pageTab!=="library" && pageTab!=="templates" && <PlannerClient clients={clients} selected={selectedClient} onPick={setSelectedClient} date={selectedDate}/>}
+        {!resource && <PlannerClient clients={clients} selected={selectedClient} onPick={setSelectedClient} date={selectedDate}/>}
+        {resource?<div className="wp-switch" role="group" aria-label="Workout library">
+          <button aria-pressed={resource==="templates"} onClick={()=>setResource("templates")}><LayoutGrid/> Templates <small>{templates.length}</small></button>
+          <button aria-pressed={resource==="library"} onClick={()=>setResource("library")}><BookOpen/> Exercises <small>{library.length.toLocaleString()}</small></button>
+        </div>:selectedClient&&<div className="wp-switch" role="group" aria-label="Client workouts">
+          <button aria-pressed={clientView==="workouts"} onClick={()=>setClientView("workouts")}><Dumbbell/>Day</button>
+          <button aria-pressed={clientView==="weekly"} onClick={()=>setClientView("weekly")}><CalendarDays/>Week</button>
+          <button aria-pressed={clientView==="progress"} onClick={()=>setClientView("progress")}><BarChart2/>Progress</button>
+        </div>}
         {pageTab==="workouts" && selectedClient && (<>
             <div className="flex items-center justify-between mt-2">
               <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
@@ -2199,58 +2191,8 @@ export default function AdminWorkoutPlanPage() {
         )}
       </header>
 
-      {/* ── Page Tabs ─────────────────────────────────────────── */}
-      <div className="cp-tabs flex-shrink-0 flex overflow-x-auto no-scrollbar bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-        <button onClick={() => setPageTab("workouts")}
-          className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-            pageTab === "workouts"
-              ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}>
-          <Dumbbell className="h-3.5 w-3.5" /> Workouts
-        </button>
-        <button onClick={() => setPageTab("templates")}
-          className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-            pageTab === "templates"
-              ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}>
-          <LayoutGrid className="h-3.5 w-3.5" /> Templates
-          {templates.length > 0 && (
-            <span className="ml-1 text-[10px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-bold">{templates.length}</span>
-          )}
-        </button>
-        <button onClick={() => setPageTab("library")}
-          className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-            pageTab === "library"
-              ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}>
-          <BookOpen className="h-3.5 w-3.5" /> Library
-          {library.length > 0 && (
-            <span className="ml-1 text-[10px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-bold">{library.length}</span>
-          )}
-        </button>
-        <button onClick={() => setPageTab("weekly")}
-          className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-            pageTab === "weekly"
-              ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}>
-          <CalendarDays className="h-3.5 w-3.5" /> Weekly
-        </button>
-        <button onClick={() => setPageTab("progress")}
-          className={`flex-shrink-0 px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-            pageTab === "progress"
-              ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}>
-          <BarChart2 className="h-3.5 w-3.5" /> Progress
-        </button>
-      </div>
-
       {/* ── Content ───────────────────────────────────────────── */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
+      <main key={pageTab} className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
 
         {/* ── Templates Tab ────────────────────────────────────── */}
         {pageTab === "templates" && (
@@ -2268,7 +2210,7 @@ export default function AdminWorkoutPlanPage() {
             <p>{pageTab==="progress"?"Review training volume and strength trends.":pageTab==="weekly"?"Assign several sessions or copy a training week.":"Create a session, use a template or plan the week."}</p>
             <ClientDirectory clients={clients} loading={clientsLoading} error={clientsError} retry={()=>reloadClients()} onPick={setSelectedClient}/>
           </div>}
-        {pageTab==="weekly" && selectedClient && <WeeklyPlannerTab key={selectedClient} selectedClient={selectedClient} library={library}/>}
+        {pageTab==="weekly" && selectedClient && <WeeklyPlannerTab date={selectedDate} key={selectedClient} selectedClient={selectedClient} library={library}/>}
         {pageTab==="progress" && selectedClient && <WorkoutProgressCharts key={selectedClient} idUser={selectedClient} isAdmin/>}
         {pageTab === "workouts" && (
           <>
@@ -2324,7 +2266,7 @@ export default function AdminWorkoutPlanPage() {
         onRemove={id => deleteMut.mutate({ IdWorkout: id })}
         onBulkAssigned={invalidate}
       />
-      <WorkoutEditorDrawer open={editorOpen} initial={editingWorkout} saving={saving}
+      <WorkoutEditorDrawer clientName={clients.filter(c=>c.IdUser===selectedClient).map(c=>[c.FirstName,c.LastName].filter(Boolean).join(" ")).join("")} open={editorOpen} initial={editingWorkout} saving={saving}
         library={library} onLibraryRefresh={() => refetchLibrary()}
         onClose={() => setEditorOpen(false)} onSave={handleSave} />
       <RescheduleDialog open={rescheduleOpen} workout={reschedulingWorkout} saving={rescheduleMut.isPending}

@@ -4,17 +4,16 @@ import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tool
 import { RefreshCw } from "lucide-react";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 
-const measures = {
+export const measures = {
   Weight:"Weight (kg)", Waist:"Waist (cm)", BodyFat:"Body fat (%)", BodyHip:"Hips (cm)",
   Neck:"Neck (cm)", Chest:"Chest (cm)", UpperArm:"Upper arm (cm)", Quadriceps:"Thigh (cm)"
 };
 const periods = ["Week","Month","6 months","Year"] as const;
 
-export default function GraphDataChart({records, refresh}:{
-  records:IBodyMeasurement[]; refresh:()=>void;
+export default function GraphDataChart({records, refresh,keyName:key,setKey}:{
+  keyName:keyof typeof measures; setKey:(key:keyof typeof measures)=>void; records:IBodyMeasurement[]; refresh:()=>void;
 }) {
   const [period,setPeriod]=useState<typeof periods[number]>("6 months");
-  const [key,setKey]=useState<keyof typeof measures>("Weight");
   const today=moment().startOf("day");
   const start=period==="Week"?today.clone().subtract(6,"days"):
     today.clone().subtract(period==="Month"?1:period==="Year"?12:6,"months");
@@ -26,9 +25,7 @@ export default function GraphDataChart({records, refresh}:{
   const last=points.at(-1);
   return <section className="cr-chart">
     <div>
-      <select aria-label="Measurement" value={key} onChange={e=>setKey(e.target.value as keyof typeof measures)}>
-        {Object.entries(measures).map(([field,label])=><option key={field} value={field}>{label}</option>)}
-      </select>
+      <strong className="cr-trend-title">{measures[key]} trend</strong>
       <button aria-label="Refresh history" onClick={refresh}><RefreshCw size={17}/></button>
     </div>
     <div>{periods.map(p=><button key={p} aria-pressed={p===period} onClick={()=>setPeriod(p)}>{p}</button>)}</div>
@@ -44,5 +41,14 @@ export default function GraphDataChart({records, refresh}:{
       </ResponsiveContainer>
       <div><span>{last.date} · {last.value}</span><span>Average {(points.reduce((s,p)=>s+p.value,0)/points.length).toFixed(1)}</span></div>
     </> : <p className="py-6 text-center">No measurements in this period.</p>}
+    <fieldset className="cr-tiles" aria-label="Chart measurement">
+      {(Object.keys(measures) as (keyof typeof measures)[]).map(field=>{
+        const row=records.slice().reverse().find(r=>r[field]!=null && moment(r.DateRange,"DD-MM-YYYY").isBetween(start,today,"day","[]"));
+        const [name,unit]=measures[field].split(" (");
+        return <button key={field} aria-pressed={field===key} onClick={()=>setKey(field)}>
+          <span>{name}</span><b>{row?.[field]??"—"}</b> {unit.slice(0,-1)}
+        </button>
+      })}
+    </fieldset>
   </section>;
 }

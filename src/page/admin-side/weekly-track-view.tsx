@@ -21,7 +21,8 @@ import { IWeeklyStatsExtended, IWeeklyUpdatesForUser } from "../../interface/IWe
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 
-import GraphDataChart from "./AdminProgressWeeklyChart";
+import {ReviewPanel,ReviewActions,PhotoPair} from "./WeeklyReview";
+import type {Snapshot} from "../../lib/weeklyReview";
 import { chronologicalMeasurements } from "../../lib/coachMeasurements";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 import { getProgressGallery, getWeeklyUpdate, acknowledgeWeeklyUpdate } from "../../services/UpdateServices";
@@ -40,7 +41,7 @@ export interface ProgressPhoto {
 // Interface for the component props
 interface WeeklyTrackingViewProps {
   userId: number;
-  clientName: string;
+  clientName: string; snapshot?:Snapshot; asOf:string; next?:()=>void; onReviewed:()=>void;
 }
 
 // Fields copied by "Copy measurements" — only the numbers the client actually
@@ -83,7 +84,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackingViewProps) {
+export default function WeeklyTrackingView({ userId, clientName, snapshot, asOf, next, onReviewed }: WeeklyTrackingViewProps) {
 
   const [progressPhotos, setProgressPhotos] = useState<ProgressPhoto[]>([]);
 
@@ -132,6 +133,7 @@ export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackin
     onSuccess: () => {
       setAcknowledgingWeek(false);
       toast.success("Marked as seen");
+      onReviewed();
       refetchWeeklyHistory();
     },
     onError: () => {
@@ -171,7 +173,7 @@ export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackin
   };
 
   useEffect(() => {
-    if (!galleryProgressDetails?.length) return;
+    if (!galleryProgressDetails?.length) {setProgressPhotos([]);return;}
 
     const newData: ProgressPhoto[] = galleryProgressDetails.flatMap((gallery: IBodyMeasurement, index: number) => {
       return gallery.FileName?.map(file => ({
@@ -295,27 +297,7 @@ export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackin
           {latestMeasurement?.DateRange ? ` · ${formatDisplayDate(latestMeasurement.DateRange)}` : ""}
         </div>
         <div className="flex items-center gap-2">
-          {latestMeasurement && (
-            latestMeasurement.SeenByCoach ? (
-              <span
-                className="flex items-center gap-1 text-xs font-medium text-blue-600 bg-blue-50 px-2.5 py-1.5 rounded-md whitespace-nowrap"
-                title={formatSeenAt(latestMeasurement.SeenAt)}
-              >
-                <CheckCheck className="w-3.5 h-3.5" /> Seen
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={() => acknowledgeWeek(latestMeasurement)}
-                disabled={acknowledgingWeek}
-                className="flex items-center gap-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-md px-2.5 py-1.5 hover:bg-blue-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Acknowledge — notifies the client you've seen it"
-              >
-                {acknowledgingWeek ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
-                Acknowledge
-              </button>
-            )
-          )}
+          {!!latestMeasurement?.SeenByCoach && <span>{formatSeenAt(latestMeasurement.SeenAt)}</span>}
           <button
             type="button"
             onClick={handleCopyMeasurements}
@@ -327,26 +309,39 @@ export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackin
           </button>
         </div>
       </div>
-      <div className="cr-week-stats">
-        <div className="bg-white p-4 rounded-lg border">
-          <div className="text-sm text-gray-500 mb-1">Weight</div>
-          <div className="text-2xl font-bold">{latestMeasurement?.Weight ?? "—"} kg</div>
-          {!!latestMeasurement?.WeightDifference && (
-            <div className={`text-xs ${latestMeasurement.WeightDifference < 0 ? "text-green-500" : "text-orange-500"}`}>
-              {latestMeasurement.WeightDifference > 0 ? "+" : ""}{Number(latestMeasurement.WeightDifference).toFixed(1)} kg
-            </div>
-          )}
+      <ReviewPanel rows={measurements} data={snapshot} id={userId} asOf={asOf}
+        goal={clientProfile?.OnBoardUserAttributes?.fitnessGoals} refresh={()=>refetchWeeklyHistory()}/>
+      <ReviewActions id={userId} name={clientName} reviewed={!!latestMeasurement?.SeenByCoach}
+        busy={acknowledgingWeek} next={next} mark={latestMeasurement?()=>acknowledgeWeek(latestMeasurement):undefined}/>
+      <details className="wr-history"><summary>Previous check-ins</summary>
+        <MeasurementHistory measurements={measurements} />
+      </details>
+
+      {/* Progress Photos Section */}
+      <div className="bg-white overflow-hidden border mb-2 w-full">
+        <div
+          className="p-3 flex justify-between items-center cursor-pointer"
+          onClick={() => setShowPhotos(!showPhotos)}
+        >
+          <h2 className="text-lg font-semibold">Progress Photos</h2>
+          <button>
+            {showPhotos ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          </button>
         </div>
-        <div className="bg-white p-4 rounded-lg border">
-          <div className="text-sm text-gray-500 mb-1">Body Fat</div>
-          <div className="text-2xl font-bold">{latestMeasurement?.BodyFat ?? "—"}%</div>
-          {!!latestMeasurement?.BodyFatDifference && (
-            <div className={`text-xs ${latestMeasurement.BodyFatDifference < 0 ? "text-green-500" : "text-orange-500"}`}>
-              {latestMeasurement.BodyFatDifference > 0 ? "+" : ""}{Number(latestMeasurement.BodyFatDifference).toFixed(1)}%
-            </div>
-          )}
-        </div>
+
+        {showPhotos && (
+          <div className="p-4 pt-0 border-t mt-2">
+            <PhotoPair open={photo=>{setSelectedPhoto(photo);setViewerOpen(true)}} key={progressPhotos.map(p=>p.imageUrl).join()} photos={progressPhotos}/>
+            <button
+              className="w-full py-2 text-center border rounded-md text-sm"
+              onClick={() => setShowAllPhotos(true)}
+            >
+              View All Photos
+            </button>
+          </div>
+        )}
       </div>
+
 
       {/* Metabolic & Body Composition Calculator */}
       <div className="bg-white mb-4 border w-full">
@@ -418,62 +413,6 @@ export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackin
           </div>
         ))}
       </div>
-
-      {/* Body Measurements Graph */}
-
-      <GraphDataChart records={measurements} refresh={()=>refetchWeeklyHistory()} />
-
-      {/* Measurement History Section */}
-      <div className="mb-2">
-        <MeasurementHistory measurements={measurements} />
-      </div>
-
-      {/* Progress Photos Section */}
-      <div className="bg-white overflow-hidden border mb-2 w-full">
-        <div
-          className="p-3 flex justify-between items-center cursor-pointer"
-          onClick={() => setShowPhotos(!showPhotos)}
-        >
-          <h2 className="text-lg font-semibold">Progress Photos</h2>
-          <button>
-            {showPhotos ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-          </button>
-        </div>
-
-        {showPhotos && (
-          <div className="p-4 pt-0 border-t mt-2">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 max-h-[30vh] overflow-y-scroll">
-              {progressPhotos.map((photo, index) => (
-                <div
-                  key={index}
-                  className="relative rounded-lg overflow-hidden bg-gray-100 cursor-pointer"
-                  onClick={() => {
-                    setSelectedPhoto(photo);
-                    setViewerOpen(true);
-                  }}
-                >
-                  <img
-                    src={photo.imageUrl}
-                    alt={`Progress photo from ${formatDisplayDate(photo.date!)}`}
-                    className="w-full h-auto object-cover aspect-square"
-                  />
-                  <div className="absolute bottom-0 left-0 right-0 bg-gray-700 bg-opacity-70 text-white text-xs py-1 px-2 truncate">
-                    {formatDisplayDate(photo.date!)}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <button
-              className="w-full py-2 text-center border rounded-md text-sm"
-              onClick={() => setShowAllPhotos(true)}
-            >
-              View All Photos
-            </button>
-          </div>
-        )}
-      </div>
-
 
       {/* Photo viewer modal */}
       {viewerOpen && selectedPhoto && (
