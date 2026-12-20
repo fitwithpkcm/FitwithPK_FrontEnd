@@ -17,11 +17,12 @@ import { BASE_URL } from "../../common/Constant";
 import { setBaseUrl } from "../../services/HttpService"
 import { IDailyStats } from "../../interface/IDailyUpdates";
 import { IWeeklyStatsExtended, IWeeklyUpdatesForUser } from "../../interface/IWeeklyUpdates";
-import { getUserListWithWeeklyUpdates_ForCoach } from "../../services/AdminServices";
+
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
-import { AdminPageHeader } from "../../components/layout/page-header";
+
 import GraphDataChart from "./AdminProgressWeeklyChart";
+import { chronologicalMeasurements } from "../../lib/coachMeasurements";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 import { getProgressGallery, getWeeklyUpdate, acknowledgeWeeklyUpdate } from "../../services/UpdateServices";
 import { getLoggedUserDetails } from "../../services/ProfileService";
@@ -39,7 +40,7 @@ export interface ProgressPhoto {
 // Interface for the component props
 interface WeeklyTrackingViewProps {
   userId: number;
-  onBack: () => void;
+  clientName: string;
 }
 
 // Fields copied by "Copy measurements" — only the numbers the client actually
@@ -82,8 +83,8 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingViewProps) {
-  const [user, setUser] = useState<IWeeklyUpdatesForUser>();
+export default function WeeklyTrackingView({ userId, clientName }: WeeklyTrackingViewProps) {
+
   const [progressPhotos, setProgressPhotos] = useState<ProgressPhoto[]>([]);
 
   const [selectedMeasurement, setSelectedMeasurement] = useState<string>("weight");
@@ -114,17 +115,11 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
   }, []);
 
 
-  //fetch weekly 
-  const { data: UserListWithWeeklyUpdates } = useQuery<IWeeklyUpdatesForUser[]>({
-    queryKey: ["coach-userlist-weekly"],
-    queryFn: () => getUserListWithWeeklyUpdates_ForCoach(0).then((res) => res.data.data)
-  });
-
   // Fetch user's body measurements
   //currently fetch all the data
-  const { data: weekly_updates_measurement_history, refetch: refetchWeeklyHistory } = useQuery<IBodyMeasurement[]>({
+  const { data: weekly_updates_measurement_history, isLoading: loadingWeek, isError: weekError, refetch: refetchWeeklyHistory } = useQuery<IBodyMeasurement[]>({
     queryKey: [`weekly-updates_${userId}`],
-    queryFn: () => getWeeklyUpdate({ IdUser: userId }).then(res => res.data.data)
+    queryFn: () => getWeeklyUpdate({ IdUser: userId }).then(res => { if (!Array.isArray(res.data.data)) throw Error("Weekly history unavailable"); return res.data.data; })
   });
 
   // Coach taps "Acknowledge" on the client's latest weekly entry — marks it
@@ -132,7 +127,7 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
   const [acknowledgingWeek, setAcknowledgingWeek] = useState(false);
   const { mutate: acknowledgeWeek } = useMutation({
     mutationFn: (week: IBodyMeasurement) =>
-      acknowledgeWeeklyUpdate({ IdWeeklyStats: Number(week.IdWeeklyStats), IdUser: userId, DateRange: week.DateRange }),
+      acknowledgeWeeklyUpdate({ IdWeeklyStats: Number(week.IdWeeklyStats), IdUser: userId, DateRange: week.DateRange }).then(res=>{if(!res.data.success) throw Error("Unable to acknowledge");}),
     onMutate: () => setAcknowledgingWeek(true),
     onSuccess: () => {
       setAcknowledgingWeek(false);
@@ -196,7 +191,8 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
   // Most recent real weekly entry — BMR/TDEE/Height/Gender on it are computed
   // server-side (getWeeklyStatus) from the client's actual onboarding profile and
   // that entry's own weight, so this view never falls back to placeholder data.
-  const latestMeasurement = weekly_updates_measurement_history?.[weekly_updates_measurement_history.length - 1];
+  const measurements = chronologicalMeasurements(weekly_updates_measurement_history ?? []);
+  const latestMeasurement = measurements.at(-1);
 
   // Copy the client's most recent weekly measurements as plain text so the coach
   // can paste them into a check-in message, plan doc, or notes. Leads with the
@@ -224,7 +220,7 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
     if (!rows.length) return;
 
     const text = [
-      `${user ? `${user.FirstName} ${user.LastName} — ` : ""}Weekly measurements${dateLabel ? ` (${dateLabel})` : ""}`,
+      `${clientName} — Weekly measurements${dateLabel ? ` (${dateLabel})` : ""}`,
       ...bio,
       "",
       ...rows,
@@ -286,52 +282,14 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
     };
   };
 
-  useEffect(() => {
-    // Find user
-    const foundUser = UserListWithWeeklyUpdates?.find(u => u.IdUser === userId);
-    if (foundUser) {
-      setUser(foundUser);
-    }
-  }, [userId, timePeriod]);
-
-
-
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
+  if(loadingWeek) return <p className="cr-empty">Loading measurements…</p>;
+  if(weekError) return <button className="cr-empty" onClick={()=>refetchWeeklyHistory()}>Unable to load measurements. Retry</button>;
   return (
-    <div className="p-0 h-full w-full">
-
-      <AdminPageHeader
-        title="Weekly Tracking"
-        subtitle={user ? `${user.FirstName} ${user.LastName}` : undefined}
-        onBack={onBack}
-      />
-
-      {/* View Tabs */}
-      <div className="flex bg-gray-100 mb-4 p-1 mx-0">
-        <button
-          className="flex-1 py-2 rounded-md text-gray-500 text-sm"
-          onClick={() => {
-            onBack();
-            // This will redirect to the daily view of the same user
-            setTimeout(() => {
-              const dailyButton = document.querySelector('.flex.rounded-lg.bg-gray-100 button:first-child') as HTMLButtonElement;
-              if (dailyButton) dailyButton.click();
-            }, 100);
-          }}
-        >
-          Daily
-        </button>
-        <button
-          className="flex-1 py-2 bg-white rounded-md shadow-sm font-medium text-sm"
-        >
-          Weekly
-        </button>
-      </div>
-
-
+    <div className="cr-week">
       {/* Current Stats Display */}
-      <div className="flex items-center justify-between mb-2 px-2">
+      <div className="cr-week-heading">
         <div className="text-sm font-medium text-gray-600">
           Latest measurements
           {latestMeasurement?.DateRange ? ` · ${formatDisplayDate(latestMeasurement.DateRange)}` : ""}
@@ -369,13 +327,13 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
           </button>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 mb-4 px-2">
+      <div className="cr-week-stats">
         <div className="bg-white p-4 rounded-lg border">
           <div className="text-sm text-gray-500 mb-1">Weight</div>
           <div className="text-2xl font-bold">{latestMeasurement?.Weight ?? "—"} kg</div>
           {!!latestMeasurement?.WeightDifference && (
             <div className={`text-xs ${latestMeasurement.WeightDifference < 0 ? "text-green-500" : "text-orange-500"}`}>
-              {latestMeasurement.WeightDifference > 0 ? "+" : ""}{latestMeasurement.WeightDifference.toFixed(1)} kg
+              {latestMeasurement.WeightDifference > 0 ? "+" : ""}{Number(latestMeasurement.WeightDifference).toFixed(1)} kg
             </div>
           )}
         </div>
@@ -384,7 +342,7 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
           <div className="text-2xl font-bold">{latestMeasurement?.BodyFat ?? "—"}%</div>
           {!!latestMeasurement?.BodyFatDifference && (
             <div className={`text-xs ${latestMeasurement.BodyFatDifference < 0 ? "text-green-500" : "text-orange-500"}`}>
-              {latestMeasurement.BodyFatDifference > 0 ? "+" : ""}{latestMeasurement.BodyFatDifference.toFixed(1)}%
+              {latestMeasurement.BodyFatDifference > 0 ? "+" : ""}{Number(latestMeasurement.BodyFatDifference).toFixed(1)}%
             </div>
           )}
         </div>
@@ -463,11 +421,11 @@ export default function WeeklyTrackingView({ userId, onBack }: WeeklyTrackingVie
 
       {/* Body Measurements Graph */}
 
-      <GraphDataChart selectedDate={selectedDate} userId={userId} />
+      <GraphDataChart records={measurements} refresh={()=>refetchWeeklyHistory()} />
 
       {/* Measurement History Section */}
       <div className="mb-2">
-        {weekly_updates_measurement_history && <MeasurementHistory measurements={weekly_updates_measurement_history} />}
+        <MeasurementHistory measurements={measurements} />
       </div>
 
       {/* Progress Photos Section */}
