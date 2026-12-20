@@ -31,7 +31,7 @@ import {
   getExerciseLibrary, swapMyExercise, addMyExercise,
 } from "../../services/WorkoutService";
 import WorkoutProgressCharts from "../../components/workout/WorkoutProgressCharts";
-import MuscleTargetDiagram from "../../components/workout/MuscleTargetDiagram";
+import { TrainingOverview } from "../../components/checkins/PlanDashboard";
 import ExerciseMuscleDiagram from "../../components/workout/ExerciseMuscleDiagram";
 import VideoSheet from "../../components/workout/VideoSheet";
 import GuidedWorkoutSession from "../../components/workout/GuidedWorkoutSession";
@@ -63,8 +63,8 @@ function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: str
   const shift = (dir: -1|1) => onSelect(ddmmyyyy(moment(selected,"DD-MM-YYYY").add(dir*7,"days")));
 
   return (
-    <div className="flex items-center gap-1 bg-blue-700/30 rounded-xl px-1 py-1 mt-3">
-      <button onClick={() => shift(-1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
+    <div className="plan-week flex items-center gap-1 bg-blue-700/30 rounded-xl px-1 py-1 mt-3">
+      <button aria-label="Previous week" onClick={() => shift(-1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
         <ChevronLeft className="h-4 w-4" />
       </button>
       <div className="flex flex-1 justify-around">
@@ -72,7 +72,7 @@ function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: str
           const active = day === selected;
           const todayDay = isToday(day);
           return (
-            <button key={day} onClick={() => onSelect(day)} className="flex flex-col items-center gap-0.5 py-0.5">
+            <button key={day} aria-label={moment(day,"DD-MM-YYYY").format("ddd D MMM YYYY")} aria-pressed={active} onClick={() => onSelect(day)} className="flex flex-col items-center gap-0.5 py-0.5">
               <span className={`text-[9px] font-medium ${active ? "text-white" : "text-blue-200"}`}>{labels[i]}</span>
               <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
                 active ? "bg-white text-blue-700 font-bold shadow"
@@ -85,7 +85,7 @@ function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: str
           );
         })}
       </div>
-      <button onClick={() => shift(1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
+      <button aria-label="Next week" onClick={() => shift(1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
         <ChevronRight className="h-4 w-4" />
       </button>
     </div>
@@ -353,11 +353,11 @@ function ExerciseRow({ exercise, setLogs, workout, selectedDate, onLogSet, onDel
 
   const totalSets = exercise.Sets;
   const loggedSets = setLogs.filter(l => l.IdExercise === exercise.IdExercise);
-  const doneCount = loggedSets.length;
+  const doneCount = loggedSets.filter(l => l.SetNumber <= totalSets).length;
   const allDone = doneCount >= totalSets;
 
   return (
-    <div ref={rowRef} className={`border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${allDone ? "bg-green-50/40 dark:bg-green-950/10" : ""}`}>
+    <div ref={rowRef} className={`plan-exercise border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${allDone ? "bg-green-50/40 dark:bg-green-950/10" : ""}`}>
       {/* exercise header row */}
       <div
         className="flex items-center gap-3 px-4 py-3 cursor-pointer"
@@ -690,7 +690,7 @@ function ExerciseDetailView({ exercise, setLogs, historySetLogs, workout, select
       {/* tabs */}
       <div className="flex-shrink-0 flex bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
         {(["sets","analyze"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
+          <button key={t} aria-pressed={tab===t} onClick={() => setTab(t)}
             className={`flex-1 py-3 text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${
               tab === t ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400" : "text-gray-500 dark:text-gray-400"
             }`}>
@@ -710,7 +710,7 @@ function ExerciseDetailView({ exercise, setLogs, historySetLogs, workout, select
             )}
 
             {/* today's set rows */}
-            <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
+            <Card className="session-card bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
               <div className="px-4 py-2.5 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
                 <p className="text-xs font-semibold text-gray-500">Today's Sets</p>
                 <Badge className={`text-[10px] h-5 border-0 ${
@@ -1098,15 +1098,15 @@ function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet,
 
   // compute completion based on set logs
   const totalSets   = workout.Exercises.reduce((s, ex) => s + ex.Sets, 0);
-  const loggedSets  = setLogs.filter(l => workout.Exercises.some(ex => ex.IdExercise === l.IdExercise)).length;
+  const loggedSets = setLogs.filter(l => workout.Exercises.some(ex => ex.IdExercise === l.IdExercise && l.SetNumber <= ex.Sets)).length;
   const completePct = totalSets > 0 ? Math.min(100, Math.round((loggedSets / totalSets) * 100)) : 0;
   const doneExCount = workout.Exercises.filter(ex => {
-    const exLogs = setLogs.filter(l => l.IdExercise === ex.IdExercise);
+    const exLogs = setLogs.filter(l => l.IdExercise === ex.IdExercise && l.SetNumber <= ex.Sets);
     return exLogs.length >= ex.Sets;
   }).length;
 
   return (
-    <Card ref={cardRef} className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
+    <Card ref={cardRef} className="session-card bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
       <div
         className="px-4 pt-3 pb-2 cursor-pointer"
         onClick={() => setExpanded(e => !e)}
@@ -1117,7 +1117,7 @@ function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet,
               <Dumbbell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">{workout.WorkoutName}</h3>
+              <h3 className="text-sm font-bold text-gray-900 dark:text-white break-words">{workout.WorkoutName}</h3>
               <p className="text-[11px] text-gray-400">
                 {doneExCount}/{workout.Exercises.length} exercises · {loggedSets}/{totalSets} sets
               </p>
@@ -1153,7 +1153,7 @@ function WorkoutCard({ workout, setLogs, onExerciseClick, onLogSet, onDeleteSet,
           ) : (
             <button
               onClick={e => { e.stopPropagation(); onStartWorkout(workout); }}
-              className="mt-2.5 w-full h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
+              className="plan-start mt-2.5 w-full h-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors">
               <Play className="h-3.5 w-3.5" fill="currentColor" /> {loggedSets > 0 ? "Resume Workout" : "Start Workout"}
             </button>
           )
@@ -1203,7 +1203,7 @@ function HistoryCard({ workout, logs }: { workout: IWorkout; logs: IExerciseLog[
   const merged = mergeWorkoutWithLogs(workout, logs);
 
   return (
-    <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
+    <Card className="session-card bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
       <button onClick={() => setExpanded(e => !e)} className="w-full px-4 py-3 text-left">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -1508,12 +1508,8 @@ export default function WorkoutTrackingPage() {
     } as ISetLog);
   };
 
-  // stats summary
-  const totalSets = allSetLogs.length;
-  const totalReps = allSetLogs.reduce((s,l) => s + l.RepsCompleted, 0);
-  const totalVol  = allSetLogs.reduce((s,l) => s + ((l.WeightUsed ?? 0) * l.RepsCompleted), 0);
   const doneExCount = workouts.reduce((count, wk) =>
-    count + wk.Exercises.filter(ex => allSetLogs.filter(l => l.IdExercise === ex.IdExercise).length >= ex.Sets).length
+    count + wk.Exercises.filter(ex => allSetLogs.filter(l => l.IdExercise === ex.IdExercise && l.SetNumber <= ex.Sets).length >= ex.Sets).length
   , 0);
   const totalExCount = workouts.reduce((s,w) => s + w.Exercises.length, 0);
 
@@ -1566,14 +1562,14 @@ export default function WorkoutTrackingPage() {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
+    <div className="pk-plan pk-training flex-1 flex flex-col h-full overflow-hidden">
 
       {/* Header */}
-      <div className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-blue-600 px-4 pt-4 pb-3">
+      <div className="plan-header">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Dumbbell className="h-5 w-5 text-white" />
-            <span className="text-lg font-bold text-white">Workouts</span>
+            <span className="plan-heading">Workouts</span>
           </div>
           {allSetLogs.length > 0 && (
             <Badge className="text-[10px] h-5 bg-white/20 text-white border-0">{doneExCount}/{totalExCount} exercises done</Badge>
@@ -1582,7 +1578,7 @@ export default function WorkoutTrackingPage() {
 
         <div className="flex items-center justify-between mt-3">
           <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
-            onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}>
+            aria-label="Previous day" onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-sm font-semibold text-white">
@@ -1590,7 +1586,7 @@ export default function WorkoutTrackingPage() {
             {isToday(selectedDate) && <Badge className="ml-2 text-[10px] h-4 bg-white/20 text-white border-0">Today</Badge>}
           </span>
           <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
-            onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").add(1,"day")))}>
+            aria-label="Next day" onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").add(1,"day")))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -1599,9 +1595,9 @@ export default function WorkoutTrackingPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex-shrink-0 flex bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+      <div className="plan-tabs flex-shrink-0 flex">
         {(["today","history","progress"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)}
+          <button key={t} aria-pressed={tab===t} onClick={() => setTab(t)}
             className={`flex-1 py-2.5 text-sm font-semibold capitalize transition-colors ${
               tab === t
                 ? "text-blue-600 dark:text-blue-400 border-b-2 border-blue-600 dark:border-blue-400"
@@ -1612,32 +1608,12 @@ export default function WorkoutTrackingPage() {
         ))}
       </div>
 
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
+      <main className="plan-main flex-1 overflow-y-auto pb-28 space-y-3">
         {drafts.panel(log => logSetMut.mutate(log), logSetMut.isPending, () => invalidateSetLogs())}
 
         {tab === "today" && (
           <>
-            <MuscleTargetDiagram muscleGroups={todayMuscleGroups} />
-
-            {/* Stats row */}
-            {allSetLogs.length > 0 && (
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { label: "Sets",    value: totalSets,            color: "text-gray-700 dark:text-gray-200" },
-                  { label: "Reps",    value: totalReps,            color: "text-blue-600 dark:text-blue-400" },
-                  { label: "Vol(kg)", value: totalVol.toFixed(0),  color: "text-orange-600 dark:text-orange-400" },
-                  { label: "Done",    value: doneExCount,          color: "text-green-600 dark:text-green-400" },
-                ].map(({ label, value, color }) => (
-                  <Card key={label} className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700">
-                    <CardContent className="px-2 py-2 text-center">
-                      <p className={`text-base font-bold ${color}`}>{value}</p>
-                      <p className="text-[9px] text-gray-400">{label}</p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-
+            {workouts.length > 0 && <TrainingOverview workouts={workouts} logs={allSetLogs} muscles={todayMuscleGroups}/>}
             {workoutsLoading && (
               <div className="flex justify-center py-16">
                 <Loader2 className="h-7 w-7 animate-spin text-blue-500" />

@@ -12,11 +12,11 @@ import {
 import moment from "moment";
 import toast from "react-hot-toast";
 
-import { Card, CardContent } from "../../components/ui/card";
+import { MealOverview, MealLabel } from "../../components/checkins/PlanDashboard";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
-import { Progress } from "../../components/ui/progress";
+
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { Calendar } from "../../components/ui/calendar";
 import {
@@ -39,13 +39,13 @@ import {
 } from "../../services/MealQueryService";
 import {
   IMealPlan, IMealLog, IMealFoodItemWithLog, MealType,
-  MEAL_TYPES, MEAL_META, mergePlanWithLogs, IMealPlanWithLogs, IExtraFoodLog,
+  MEAL_TYPES, mergePlanWithLogs, IMealPlanWithLogs, IExtraFoodLog,
 } from "../../interface/IMealPlan";
 import { getFoodBasedOnCatergoryApi } from "../../services/FoodService";
 import { IFoodCatergory } from "../../interface/IFoodAlternative";
 import { dailyUpdate, getDietPlan } from "../../services/UpdateServices";
 import { IdDietPlan } from "../../interface/IDietPlan";
-import { NutritionTarget, macroGrams, targetStatus } from "../../lib/nutrition";
+import { NutritionTarget, macroGrams } from "../../lib/nutrition";
 
 // ── helpers ──────────────────────────────────────────────────────
 
@@ -92,14 +92,14 @@ interface FoodItemRowProps {
 }
 
 function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange, onNotesClick }: FoodItemRowProps) {
-  const [localQty, setLocalQty] = useState(item.consumedQty.toString());
+  const [localQty, setLocalQty] = useState(String(Number(item.consumedQty)));
   const [showAlt, setShowAlt] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alternatives = item.Alternatives ?? [];
   const hasAlt = alternatives.length > 0;
 
   // sync external changes (e.g. after save)
-  useEffect(() => { setLocalQty(item.consumedQty.toString()); }, [item.consumedQty]);
+  useEffect(() => { setLocalQty(String(Number(item.consumedQty))); }, [item.consumedQty]);
 
   const handleQtyChange = (val: string) => {
     setLocalQty(val);
@@ -111,7 +111,7 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
   };
 
   return (
-    <div className={`py-2.5 px-3 rounded-xl transition-all duration-300 ${
+    <div className={`meal-food py-2.5 px-3 rounded-xl transition-all duration-300 ${
       item.isConsumed
         ? "bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800"
         : "bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700"
@@ -119,15 +119,15 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
     <div className="flex items-center gap-3">
       {/* Food details */}
       <div className="flex-1 min-w-0">
-        <p className={`text-sm font-medium truncate ${
+        <p className={`text-sm font-medium break-words ${
           item.isConsumed
-            ? "text-green-800 dark:text-green-200 line-through decoration-green-400"
+            ? "text-green-800 dark:text-green-200 "
             : "text-gray-800 dark:text-gray-200"
         }`}>
           {item.FoodName}
         </p>
         <p className="text-[10px] text-gray-400 dark:text-gray-500">
-          Planned: {item.PlannedQty} {item.Unit}
+          Planned: {Number(item.PlannedQty)} {item.Unit}
         </p>
         {(() => {
           const macros = macroSummary(item.PlannedQty, item.CaloriesPer100g, item.ProteinPer100g, item.CarbsPer100g, item.FatPer100g);
@@ -145,7 +145,7 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
         <div className="flex items-center gap-1 flex-shrink-0">
           <Input
             type="number"
-            value={localQty}
+            aria-label={"Consumed quantity for " + item.FoodName} value={localQty}
             onChange={e => handleQtyChange(e.target.value)}
             className="w-14 h-7 text-xs text-center p-1 bg-white dark:bg-gray-800 border-green-200 dark:border-green-700"
             min="0"
@@ -172,7 +172,7 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
       {/* Complete toggle — hidden on future dates */}
       {!readOnly && (
         <button
-          onClick={onToggle}
+          aria-label={"Log " + item.FoodName} aria-pressed={!!item.isConsumed} onClick={onToggle}
           disabled={isSaving}
           className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center transition-all duration-200 ${
             item.isConsumed
@@ -229,7 +229,7 @@ interface MealSectionProps {
   items: IMealFoodItemWithLog[];
   completedCount: number;
   totalCount: number;
-  completionPercent: number;
+
   savingIds: Set<number>;
   readOnly?: boolean;
   foodNoteMap: Map<string, string | undefined>;
@@ -239,10 +239,10 @@ interface MealSectionProps {
 }
 
 function MealSection({
-  mealType, items, completedCount, totalCount, completionPercent,
+  mealType, items, completedCount, totalCount,
   savingIds, readOnly, foodNoteMap, onToggle, onQtyChange, onNotesClick,
 }: MealSectionProps) {
-  const meta = MEAL_META[mealType];
+
   const [collapsed, setCollapsed] = useState(false);
   const sectionRef = useRef<HTMLDivElement>(null);
   const isFirstRender = useRef(true);
@@ -263,31 +263,11 @@ function MealSection({
   if (totalCount === 0) return null;
 
   return (
-    <div ref={sectionRef} className={`rounded-xl overflow-hidden border-2 ${meta.borderColor}`}>
-      {/* header */}
-      <button
-        className={`w-full flex items-center justify-between px-4 py-3 ${meta.headerBg}`}
-        onClick={() => setCollapsed(c => !c)}
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-base">{meta.emoji}</span>
-          <span className="font-semibold text-sm text-gray-800 dark:text-gray-100">
-            {meta.label}
-          </span>
-          <Badge className={`text-[10px] h-5 ${meta.badgeBg} ${meta.badgeText} border-0`}>
-            {completedCount}/{totalCount}
-          </Badge>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-16">
-            <Progress value={completionPercent} className="h-1.5" />
-          </div>
-          <span className={`text-[10px] font-semibold ${meta.badgeText}`}>
-            {completionPercent}%
-          </span>
-        </div>
+    <div ref={sectionRef} className="meal-block">
+      <button className="meal-toggle" aria-expanded={!collapsed} onClick={() => setCollapsed(c => !c)}>
+        <MealLabel type={mealType} count={completedCount} total={totalCount} collapsed={collapsed}
+          calories={items.reduce((sum,item)=>sum+Number(item.CaloriesPer100g || 0)*Number(item.PlannedQty || 0)/100,0)} />
       </button>
-
       {!collapsed && (
         <div className="p-3 space-y-2 bg-white dark:bg-gray-900">
           {items.map(item => (
@@ -320,10 +300,10 @@ interface ExtraFoodSectionProps {
 
 function ExtraFoodSection({ logs, readOnly, onAddClick, onEditClick, onDeleteClick }: ExtraFoodSectionProps) {
   return (
-    <div className="rounded-xl overflow-hidden border-2 border-purple-300 dark:border-purple-700">
+    <div className="meal-block meal-extra">
       <div className="w-full flex items-center justify-between px-4 py-3 bg-purple-50 dark:bg-purple-950/30">
         <div className="flex items-center gap-2">
-          <span className="text-base">🍟</span>
+          <Plus size={16}/>
           <span className="font-semibold text-sm text-gray-800 dark:text-gray-100">
             Additional Food
           </span>
@@ -875,13 +855,13 @@ export default function MealTrackingPage() {
   const isLoading = planLoading || logsLoading;
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
+    <div className="pk-plan pk-meal flex-1 flex flex-col h-full overflow-hidden">
       {/* ── header ─────────────────────────────────────────────── */}
-      <header className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-4">
+      <header className="plan-header">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <UtensilsCrossed className="h-5 w-5 text-white" />
-            <span className="text-lg font-bold text-white">Meal Plan</span>
+            <span className="plan-heading">Meals</span>
           </div>
           {mergedPlan && (
             <AdherenceBadge pct={mergedPlan.overallAdherence} />
@@ -889,14 +869,14 @@ export default function MealTrackingPage() {
         </div>
         {/* date navigation */}
         <div className="flex items-center justify-between mt-3">
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20" onClick={() => goDay(-1)}>
+          <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20" aria-label="Previous day" onClick={() => goDay(-1)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
             <PopoverTrigger asChild>
               <button
                 type="button"
-                onClick={() => setCalendarOpen(o => !o)}
+                aria-label={"Select date, " + fmtDate(selectedDate)}
                 className="flex items-center gap-1.5 text-sm font-semibold text-white hover:text-white/80 transition-colors"
               >
                 <CalendarDays className="h-3.5 w-3.5 flex-shrink-0" />
@@ -921,7 +901,7 @@ export default function MealTrackingPage() {
               />
             </PopoverContent>
           </Popover>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20" onClick={() => goDay(1)}>
+          <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20" aria-label="Next day" onClick={() => goDay(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -935,7 +915,7 @@ export default function MealTrackingPage() {
         )}
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 bg-gray-50 dark:bg-gray-950 space-y-3">
+      <main className="plan-main flex-1 overflow-y-auto pb-28 space-y-3">
         {drafts.panel(log => logMutation.mutate(log), logMutation.isPending, () => {
           setLocalLogs(new Map((logsRaw ?? []).map(row => [row.IdFoodItem, row])));
           queryClient.invalidateQueries({ queryKey: ["my-meal-logs"] });
@@ -972,35 +952,16 @@ export default function MealTrackingPage() {
         {/* meal plan */}
         {!isLoading && mergedPlan && (
           <>
-            {/* overall summary card */}
-            <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                    {mergedPlan.PlanName}
-                  </span>
-                  <AdherenceBadge pct={mergedPlan.overallAdherence} />
-                </div>
-                <Progress value={mergedPlan.overallAdherence} className="h-2" />
-                <div className="flex justify-between mt-1">
-                  <span className="text-[10px] text-gray-400">
-                    {mergedPlan.mealsWithLogs.reduce((s, m) => s + m.completedCount, 0)} of{" "}
-                    {mergedPlan.mealsWithLogs.reduce((s, m) => s + m.totalCount, 0)} foods consumed
-                  </span>
-                  <span className="text-[10px] text-gray-400">
-                    {mergedPlan.overallAdherence >= 80
-                      ? "🏆 Great job!"
-                      : mergedPlan.overallAdherence >= 50
-                      ? "💪 Keep going!"
-                      : "🎯 Let's start eating!"}
-                  </span>
-                </div>
-
+            <MealOverview plan={mergedPlan} eaten={eatenMacros}
+              target={nutritionTarget && targetGrams ? {
+                kcal:nutritionTarget.calories, protein:targetGrams.proteinG,
+                carbs:targetGrams.carbsG, fat:targetGrams.fatG
+              } : undefined}>
                 {!isFuture && mergedPlan.overallAdherence < 100 && (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="w-full mt-3 h-8 text-xs border-green-300 dark:border-green-700 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30"
+                    className="meal-finish w-full mt-3 h-8 text-xs border-green-300 dark:border-green-700 text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/30"
                     disabled={markAllMutation.isPending}
                     onClick={handleMarkAllComplete}
                   >
@@ -1012,44 +973,8 @@ export default function MealTrackingPage() {
                     Mark all as complete
                   </Button>
                 )}
-              </CardContent>
-            </Card>
-
-            {/* daily calorie / macro target from the coach */}
-            {nutritionTarget && targetGrams && (
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardContent className="p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-gray-700 dark:text-gray-200">Daily target</span>
-                    <span className="text-[11px] text-gray-400">eaten so far</span>
-                  </div>
-                  {[
-                    { label: "Calories", actual: eatenMacros.kcal,    target: nutritionTarget.calories, unit: "" },
-                    { label: "Protein",  actual: eatenMacros.protein, target: targetGrams.proteinG,     unit: "g" },
-                    { label: "Carbs",    actual: eatenMacros.carbs,   target: targetGrams.carbsG,       unit: "g" },
-                    { label: "Fat",      actual: eatenMacros.fat,     target: targetGrams.fatG,         unit: "g" },
-                  ].map(r => {
-                    const status = targetStatus(r.actual, r.target);
-                    const pct = r.target > 0 ? Math.round((r.actual / r.target) * 100) : 0;
-                    const barColor = status === "on" ? "bg-green-500" : status === "near" ? "bg-amber-500" : "bg-red-500";
-                    return (
-                      <div key={r.label}>
-                        <div className="flex items-center justify-between text-xs mb-0.5">
-                          <span className="text-gray-500 dark:text-gray-400">{r.label}</span>
-                          <span className="font-semibold text-gray-700 dark:text-gray-200">
-                            {r.actual}{r.unit} <span className="text-gray-300 dark:text-gray-600">/</span> {r.target}{r.unit}
-                          </span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                          <div className={`h-full ${barColor} rounded-full transition-all`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            )}
-
+            </MealOverview>
+            <div className="plan-line plan-section-title"><h2>Meals</h2><span>{mergedPlan.mealsWithLogs.filter(m=>m.totalCount>0).length} planned</span></div>
             {/* meal sections */}
             {MEAL_TYPES.map(mealType => {
               const meal = mergedPlan.mealsWithLogs.find(m => m.MealType === mealType);
@@ -1061,7 +986,6 @@ export default function MealTrackingPage() {
                   items={meal.foodItemsWithLogs}
                   completedCount={meal.completedCount}
                   totalCount={meal.totalCount}
-                  completionPercent={meal.completionPercent}
                   savingIds={savingIds}
                   readOnly={isFuture}
                   foodNoteMap={foodNoteMap}
@@ -1098,8 +1022,8 @@ export default function MealTrackingPage() {
 
       {/* ── Floating chat FAB ─────────────────────────────────────── */}
       {mergedPlan && <button
-        onClick={() => setQaOpen(o => !o)}
-        className="fixed bottom-20 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95"
+        aria-label="Ask coach about meals" onClick={() => setQaOpen(o => !o)}
+        className="meal-chat fixed bottom-20 right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95"
       >
         <MessageCircle className="h-6 w-6 text-white" />
         {myQueries.filter(q => !q.Answer).length > 0 && (

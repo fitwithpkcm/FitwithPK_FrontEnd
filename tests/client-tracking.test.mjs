@@ -101,3 +101,10 @@ test("weekly copy labels older records and excludes empty, current and future we
   assert.equal(previousWeek(rows, selected), undefined);
   assert.equal(previousWeek([...rows, { DateRange: "23-12-2025", Weight: 77 }], selected).isPreviousWeek, false);
 });
+
+import { distinctAlternatives } from "../src/lib/nutriSwap.ts";
+test("NutriSwap removes the original ingredient and keeps the best ranked preparation", () => {
+  const foods = ["Chicken breast (grilled)", "Tuna (in water)", "Baked potato", "Potato (boiled)", "Egg Whites"].map(name => ({name}));
+  assert.deepEqual(distinctAlternatives("Chicken Breast", foods), [foods[1], foods[2], foods[4]]);
+  assert.deepEqual(distinctAlternatives("Idli (100g)", [{name:"Idli"}, {name:"Dosa"}]), [{name:"Dosa"}]);
+});

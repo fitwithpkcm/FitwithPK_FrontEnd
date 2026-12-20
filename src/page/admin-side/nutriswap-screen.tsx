@@ -49,7 +49,6 @@ export default function NutriSwapScreen() {
     const [fat, setFat] = useState<string>("");
     const [fiber, setFiber] = useState<string>("");
     const [sugar, setSugar] = useState<string>("");
-    const [quantity, setQuantity] = useState<string>("100");
     const [benefitsInput, setBenefitsInput] = useState<string>("");
     const [benefits, setBenefits] = useState<string[]>([]);
     const [notes, setNotes] = useState<string>("");
@@ -148,6 +147,11 @@ export default function NutriSwapScreen() {
             return;
         }
 
+        if (!(Number(calories) > 0) || [protein, carbs, fat, fiber, sugar].some(n => !Number.isFinite(Number(n)) || Number(n) < 0 || Number(n) > 100)) {
+            alert("Enter positive calories and nutrient values between 0 and 100 g per 100 g.");
+            return;
+        }
+
         // Create FormData object
         const formData = new FormData();
 
@@ -157,7 +161,7 @@ export default function NutriSwapScreen() {
 
         // Append all food data
         formData.append("name", foodName);
-        formData.append("quantity", quantity);
+        formData.append("quantity", "100");
         formData.append("unit", "g");
         formData.append("calories", calories);
         formData.append("protein", protein);
@@ -199,7 +203,6 @@ export default function NutriSwapScreen() {
         setFat(String(food.fat));
         setFiber(String(food.fiber));
         setSugar(String(food.sugar));
-        setQuantity("100");
         setBenefits(food.benefits ?? []);
         setBenefitsInput("");
         setNotes(food.note ?? "");
@@ -228,7 +231,6 @@ export default function NutriSwapScreen() {
         setFat("");
         setFiber("");
         setSugar("");
-        setQuantity("100");
         setBenefits([]);
         setBenefitsInput("");
         setNotes("");
@@ -281,7 +283,6 @@ export default function NutriSwapScreen() {
     const handleOffSelect = (product: IOffProduct) => {
         const macros = extractOffMacrosPer100g(product);
         if (!foodName.trim()) setFoodName(product.product_name || offQuery);
-        setQuantity("100");
         setCalories(String(macros.calories));
         setProtein(String(macros.protein));
         setCarbs(String(macros.carbs));
@@ -411,14 +412,12 @@ export default function NutriSwapScreen() {
 
                             <div className="flex gap-2 items-center">
                                 <div className="flex-grow">
-                                    <label className="block text-sm font-medium mb-1">Quantity</label>
+                                    <label className="block text-sm font-medium mb-1">Nutrition values per</label>
                                     <input
                                         type="number"
                                         className="w-full px-3 py-2 border rounded-md"
                                         placeholder="100"
-                                        value={quantity}
-                                        onChange={(e) => setQuantity(e.target.value)}
-                                        min={1}
+                                        value="100" readOnly aria-label="Nutrition basis in grams"
                                     />
                                 </div>
                                 <div className="w-10 pt-6 text-center">

@@ -1,0 +1,103 @@
+.pk-plan {
+  --paper:#fff; --edge:#e0e7e9; --ink:#142328; --sub:#586976; --wash:#f2f5f6;
+  --accent:#08765c; --soft:#e6f5ee;
+  color:var(--ink); background:var(--wash); font-variant-numeric:tabular-nums;
+}
+.dark .pk-plan {
+  --paper:#182127; --edge:#303c42; --ink:#f4f8fa; --sub:#afbdc5; --wash:#0c1216;
+  --accent:#c2ff59; --soft:#24352e;
+}
+.pk-plan .plan-header,.pk-plan .plan-tabs,.pk-plan .plan-main {
+  padding-inline:max(14px,calc((100% - 740px) / 2));
+}
+.plan-header {flex:none; background:#101a20; color:white; padding-block:15px 10px}
+.plan-header > div:first-child > div:first-child svg {color:#c2ff59}
+.plan-heading {font-size:24px; font-weight:700; letter-spacing:-.04em}
+.plan-header > div:first-child > span {color:#c2ff59; background:#c2ff5917; border-radius:20px; font-size:12px; padding:5px 10px; height:auto}
+.plan-header > div:nth-child(2) {margin-top:5px}
+.plan-header > div:nth-child(2) > button:first-child,.plan-header > div:nth-child(2) > button:last-child {background:#ffffff0e; border-radius:50%; width:36px; height:36px}
+.pk-plan .plan-week {background:transparent; padding:0; margin-top:8px}
+.plan-week button span,.plan-week button {color:#c0cfd3}
+.plan-week button[aria-pressed=true] > div {background:#c2ff59}
+.plan-week button[aria-pressed=true] > div span {color:#122216}
+.plan-tabs {background:var(--paper); border-bottom:1px solid var(--edge)}
+.plan-tabs button[aria-pressed] {color:var(--sub); min-height:44px}
+.plan-tabs button[aria-pressed=true] {color:var(--accent);border-color:var(--accent)}
+.plan-main {padding-top:14px}
+.plan-hero {
+  color:white; border-radius:22px; background:radial-gradient(ellipse at 18% 55%,#213e3b,transparent 70%),#101a20;
+  padding:clamp(16px,4vw,25px);
+}
+.plan-line,.training-top,.training-next,.meal-toggle,.meal-count,.meal-icon {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.plan-hero h2,.plan-section-title h2 {font-size:19px; font-weight:650; letter-spacing:-.035em;line-height:1.2}
+.plan-hero small,.plan-hero .plan-line>span,.training-muscles {font-size:12px;color:#b8cace;font-weight:450}
+.plan-hero > .plan-line:first-child span {white-space:nowrap; color:#c2ff59}
+.meal-energy {display:grid;grid-template-columns:38% 1fr;align-items:center;gap:6%;margin:16px 0}
+.meal-dial {position:relative;max-width:164px;width:100%;margin:auto}
+.meal-dial svg {width:100%;transform:rotate(-90deg);fill:none;stroke-width:8}
+.meal-dial>div {position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.meal-dial strong {font-size:clamp(22px,6.6vw,34px);line-height:1.12;letter-spacing:-.04em}
+.macro-list {display:grid;gap:12px;font-size:13px}
+.macro-list b {font-weight:600;white-space:nowrap}
+.plan-track {height:6px;border-radius:20px;background:#ffffff1a;overflow:hidden;margin-top:5px}
+.plan-track span {height:100%;display:block;border-radius:20px;background:#c2ff59;transition:width .25s}
+.energy-foot {border-top:1px solid #ffffff20;padding-top:12px;font-size:13px}
+.plan-hero button.meal-finish,.session-card button.plan-start {background:#c2ff59;color:#13210a;border:none;font-weight:650;height:42px;border-radius:12px;font-size:14px}
+.plan-hero button.meal-finish:hover,.session-card button.plan-start:hover {background:#b4ed56}
+.plan-section-title {padding:8px 3px 0}
+.plan-section-title span {font-size:12px;color:var(--sub)}
+.meal-block,.pk-plan .session-card {background:var(--paper);border:1px solid var(--edge);border-radius:18px;overflow:hidden;box-shadow:none}
+.meal-toggle {padding:14px;width:100%;text-align:left}
+.meal-icon {border-radius:12px;width:38px;height:38px;background:var(--soft);color:var(--accent);justify-content:center}
+.meal-name {flex:1;font-size:16px;font-weight:650}
+.meal-name small {display:block;font-size:12px;color:var(--sub);font-weight:400}
+.meal-count,.meal-pct {font-size:12px;font-weight:600;color:var(--sub)}
+.meal-count {color:var(--accent);background:var(--soft);gap:3px;padding:4px 8px;border-radius:9px}
+.meal-block>div,.meal-block .meal-food {background:transparent;border:0;padding:0 14px}
+.meal-block .meal-food {border-top:1px solid var(--edge);border-radius:0;padding:12px 0;margin:0}
+.meal-block .meal-food p:not(:first-child) {color:var(--sub);font-size:11px;line-height:1.55}
+.meal-food > div:first-child {gap:6px}
+.meal-food button[aria-pressed] {width:30px;height:30px}
+.meal-food button[aria-pressed=true] {background:#08765c}
+.meal-food button[title] {padding:8px;color:var(--sub)}
+.meal-food button[title] svg {width:15px;height:15px}
+.meal-food input {height:35px;border-radius:10px;font-size:14px}
+.meal-block.meal-extra>div {padding:12px 15px}
+.pk-plan .meal-chat {background:#08765c;box-shadow:0 4px 18px #17262830;width:48px;height:48px}
+.training-top>div:first-child {flex:1;min-width:0}
+.training-top h2 {font-size:clamp(19px,5.3vw,26px);margin:7px 0}
+.training-top small.plan-eyebrow {color:#c2ff59;text-transform:uppercase;letter-spacing:.11em;font-size:10px;font-weight:650}
+.training-percent {font-size:clamp(26px,7vw,34px);font-weight:650;letter-spacing:-.04em}
+.training-percent small {letter-spacing:normal}
+.training-body {width:43%;max-width:225px}
+.training-body>div {background:transparent;border:none;box-shadow:none}
+.training-body>div>div:first-child,.training-body p {display:none}
+.training-body>div>div:last-child {padding:0}
+.training-body>div>div:last-child>div {gap:4px}
+.training-body svg path {fill:#476063}
+.training-body svg .fill-emerald-500 path {fill:#c2ff59}
+.meal-food input[type=number] {appearance:textfield;width:4rem}
+.meal-food input::-webkit-inner-spin-button {appearance:none}
+.training-muscles {margin:14px 0 0}
+.training-stats {display:grid;grid-template-columns:repeat(4,1fr);margin-top:16px;padding-top:14px;border-top:1px solid #ffffff25;text-align:center}
+.training-stats div+div {border-left:1px solid #ffffff22}
+.training-stats b {display:block;font-size:19px;line-height:1.2}
+.training-stats small {font-size:11px}
+.training-next {margin-top:16px;justify-content:start;background:#ffffff0c;padding:10px 12px;border-radius:12px;font-size:13px}
+.training-next span {color:#c2ff59;white-space:nowrap}
+.pk-plan .session-card h3 {font-size:16px}
+.pk-plan .session-card .text-gray-400 {color:var(--sub)}
+.pk-plan .session-card .text-blue-600 {color:var(--accent)}
+.pk-plan .session-card .bg-blue-100 {background:var(--soft)}
+.pk-plan .session-card [role=progressbar]>div {background:#0b9473}
+.plan-exercise>div:first-child {min-height:70px;gap:8px}
+.plan-exercise>div:first-child p:first-child {white-space:normal;font-weight:600}
+.plan-exercise>div:first-child button[title] {color:var(--sub);padding:10px}
+.pk-plan button:focus-visible {outline:2px solid #10b981;outline-offset:1px}
+@media(max-width:370px){
+ .meal-energy {grid-template-columns:34% 1fr;gap:4%}
+ .macro-list .plan-line {gap:3px;font-size:12px}
+ .training-top small,.training-stats small {font-size:10px}
+ .meal-food>div:first-child {flex-wrap:wrap}
+ .meal-food>div:first-child>div:first-child {min-width:110px}
+}

@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../hooks/use-auth";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { apiRequest } from "../../lib/queryClient";
 import { format, parseISO } from "date-fns";
 import { CalendarIcon, Plus, ArrowUpIcon, ChevronRightIcon, Droplet, ActivityIcon, Clock, PencilIcon, FilterIcon, UploadIcon, X, ChevronRight, ChevronLeft, ImageIcon, Footprints, Moon, Scale, StickyNote, Dumbbell, Salad } from "lucide-react";
 import { Calendar } from "../../components/ui/calendar";
@@ -19,13 +18,12 @@ import { useToast } from "../../hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Progress } from "../../components/ui/progress";
 /* import { DailyUpdate, BodyMeasurement } from "@shared/schema"; */
-import { dailyUpdate, getDailyUpdate, getDailyUpdateForAWeek, getProgressGallery, getSingleDayUpdate, getWeeklyUpdate, weeklyUpdate } from "../../services/UpdateServices";
+import { dailyUpdate, getDailyUpdate, getProgressGallery, getSingleDayUpdate, getWeeklyUpdate, weeklyUpdate } from "../../services/UpdateServices";
 
-import { BASE_URL, UNITS, USER_TARGET } from "../../common/Constant";
+import { BASE_URL, USER_TARGET } from "../../common/Constant";
 
-//import GraphDataChart from "./progressWeeklyChart";
 
-import GraphDataChart from "../admin-side/AdminProgressWeeklyChart";
+import WeeklyProgress from "../../components/checkins/WeeklyProgress";
 
 import { IBodyMeasurement } from '../../interface/IBodyMeasurement'
 
@@ -42,11 +40,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { IDailyStats } from "../../interface/IDailyUpdates";
 import { metricValue } from "../../components/checkins/UpdateCards";
 import { isRowComplete } from "../../lib/checkinSummary";
-import { calculatePercentage } from "../../lib/utils";
 
 import { setBaseUrl } from "../../services/HttpService"
 import { IStudentGallery } from "../../interface/IStudentGallery";
-import { useTheme } from "next-themes";
 import { CHECKIN_SUMMARY_KEY_PREFIX } from "../../hooks/use-checkin-summary";
 
 
@@ -106,9 +102,7 @@ export default function UpdatesPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [files, setFiles] = useState<File[]>([])
 
-  const currentDate = new Date();
 
-  const { theme, setTheme } = useTheme();
 
   const [activeView, setActiveView] = useState<"daily" | "weekly">("daily");
   const dayKey = moment(selectedDate).format("DD-MM-YYYY");
@@ -212,7 +206,7 @@ export default function UpdatesPage() {
 
 
   // Fetch user's body measurements
-  const { data: measurements, isError: weeklyError, refetch: reloadWeekly } = useQuery<IBodyMeasurement[]>({
+  const { data: measurements, isFetching: weeklyBusy, isError: weeklyError, refetch: reloadWeekly } = useQuery<IBodyMeasurement[]>({
     queryKey: ["weekly-updates", user?.info?.IdUser, "history"],
     queryFn: async () => {
       const res = await getWeeklyUpdate({ limited: false });
@@ -222,63 +216,23 @@ export default function UpdatesPage() {
   });
   const copyWeek = previousWeek(measurements ?? [], selectedDate);
 
-  const { data: galleryDetails } = useQuery<IStudentGallery[]>({
-    queryKey: ["gallery-updates"],
-    queryFn: () => getProgressGallery(null).then((res: ApiResponse<IStudentGallery[]>) => res.data.data),
+  const { data: galleryDetails, isError: galleryFailed } = useQuery<IStudentGallery[]>({
+    queryKey: ["gallery-updates", user?.info?.IdUser],
+    queryFn: async () => {
+      const res = await getProgressGallery(null);
+      if (!Array.isArray(res.data.data)) throw new Error("Unable to load progress photos");
+      return res.data.data;
+    },
   });
-
-  /**
- * author : basil1112
- * fetch daily updates for this weeek
- */
-  const { data: dailyUpdatesForWeek = [] } = useQuery<IDailyStats[]>({
-    queryKey: ["daily-updates-forweek"],
-    // Guard against a non-array response (e.g. a backend error branch that
-    // doesn't return an array) — otherwise the .map/.reduce calls below throw.
-    queryFn: () => getDailyUpdateForAWeek({ Day: moment(currentDate).format("DD-MM-YYYY") }).then((res: ApiResponse<IDailyStats[]>) => Array.isArray(res.data.data) ? res.data.data : [])
-  });
-
-
-  let weeklyData: IDailyStats[] = [
-    { WeekDay: "Mon" },
-    { WeekDay: "Tue" },
-    { WeekDay: "Wed" },
-    { WeekDay: "Thu" },
-    { WeekDay: "Fri" },
-    { WeekDay: "Sat" },
-    { WeekDay: "Sun" },
-  ];
-
-  weeklyData = dailyUpdatesForWeek.map((element: IDailyStats, index: number) => {
-    return {
-      ...weeklyData[index],
-      ...element,
-      Steps_Percent: calculatePercentage(Number(element.Steps), USER_TARGET.DAILY_TARGET.STEPS),
-      Sleep_Percent: calculatePercentage(Number(element.Sleep), USER_TARGET.DAILY_TARGET.SLEEP),
-      Water_Percent: calculatePercentage(Number(element.Water), USER_TARGET.DAILY_TARGET.WATER),
-    };
-  });
-
-  const weekTotals: IDailyStats = {
-    WeekDay: "Total",
-    Steps: dailyUpdatesForWeek.reduce((sum, day) => sum + Number(day.Steps || 0), 0),
-    Water: dailyUpdatesForWeek.reduce((sum, day) => sum + Number(day.Water || 0), 0),
-    Sleep: dailyUpdatesForWeek.reduce((sum, day) => sum + Number(day.Sleep || 0), 0),
-  };
-
-  // Now TypeScript knows weeklyData is an array of IWeeklyData
-  weeklyData.push(weekTotals);
-
-
 
   useEffect(() => {
 
-    if (!galleryDetails || galleryDetails.length === 0) return;
+    if (!Array.isArray(galleryDetails) || !galleryDetails.length) { setAllPhotos([]); return; }
 
     if (galleryDetails) {
 
       const allPhotos: Photo[] = galleryDetails?.reduce((photos: Photo[], item: IStudentGallery) => {
-        if (!item.FileName) return photos;
+        if (!Array.isArray(item.FileName) || !item.DateRange) return photos;
 
         const files = item.FileName
           .map(f => f.trim())
@@ -322,8 +276,6 @@ export default function UpdatesPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["weekly-updates"] });
-      // The trend chart (GraphDataChart) reads weekly measurements under this
-      // key — it must also be invalidated or it keeps showing stale data.
       queryClient.invalidateQueries({ queryKey: ["daily-updates"] });
       // Dashboard's "Your check-ins" reads weekly-due status independently.
       queryClient.invalidateQueries({ queryKey: CHECKIN_SUMMARY_KEY_PREFIX });
@@ -349,29 +301,6 @@ export default function UpdatesPage() {
     updateMeasurements(formdata)
   }
 
-
-  // Current weight and body fat from latest measurement
-  const latestMeasurement = measurements && measurements.length > 0
-    ? measurements[0] //basil index 0 since from api we are getting last value
-    : null;
-
-  // Previous weight and body fat for comparison
-  const previousMeasurement = measurements && measurements.length > 1
-    ? measurements[1] //basil index 1 since from api we are getting last value
-    : null;
-
-  // Calculate changes
-  const weightChange = (() => {
-    if (!latestMeasurement || !previousMeasurement) return 0;
-    if (latestMeasurement.Weight == null || previousMeasurement.Weight == null) return 0;
-    return Number((latestMeasurement.Weight - previousMeasurement.Weight).toFixed(1));
-  })();
-
-  const bodyFatChange = (() => {
-    if (!latestMeasurement || !previousMeasurement) return 0;
-    if (latestMeasurement.BodyFat == null || previousMeasurement.BodyFat == null) return 0;
-    return Number((latestMeasurement.BodyFat - previousMeasurement.BodyFat).toFixed(1));
-  })();
 
   // Form setup
   const form = useForm<DailyUpdateFormValues>({
@@ -547,74 +476,6 @@ export default function UpdatesPage() {
     ));
   };
 
-  //todo
-  const renderMeasurementBar = () => {
-    // Get first (oldest) and last (newest) measurements
-    const firstMeasurement = measurements![measurements!.length - 1];
-    const lastMeasurement = measurements![0];
-
-
-
-
-    // Helper function to calculate change and progress percentage
-    const getChangeDetails = (firstVal: number, lastVal: number) => {
-      const change = lastVal - firstVal;
-      const progressPercent = ((firstVal - lastVal) / firstVal) * 100; // % change (positive = improvement)
-      return { change, progressPercent };
-    };
-
-    return (
-      <>
-        <MeasurementItem
-          title="Weight"
-          startValue={firstMeasurement.Weight!}
-          currentValue={lastMeasurement.Weight!}
-          {...getChangeDetails(firstMeasurement.Weight!, lastMeasurement.Weight!)}
-        />
-        <MeasurementItem
-          title="Waist"
-          startValue={firstMeasurement.Waist!}
-          currentValue={lastMeasurement.Waist!}
-          {...getChangeDetails(firstMeasurement.Waist!, lastMeasurement.Waist!)}
-        />
-        <MeasurementItem
-          title="Body Fat %"
-          startValue={firstMeasurement.BodyFat!}
-          currentValue={lastMeasurement.BodyFat!}
-          {...getChangeDetails(firstMeasurement.BodyFat!, lastMeasurement.BodyFat!)}
-        />
-        <MeasurementItem
-          title="Neck"
-          startValue={firstMeasurement.Neck!}
-          currentValue={lastMeasurement.Neck!}
-          {...getChangeDetails(firstMeasurement.Neck!, lastMeasurement.Neck!)}
-        />
-        <MeasurementItem
-          title="Chest"
-          startValue={firstMeasurement.Chest!}
-          currentValue={lastMeasurement.Chest!}
-          {...getChangeDetails(firstMeasurement.Chest!, lastMeasurement.Chest!)}
-        />
-        <MeasurementItem
-          title="Upper Arm"
-          startValue={firstMeasurement.UpperArm!}
-          currentValue={lastMeasurement.UpperArm!}
-          {...getChangeDetails(firstMeasurement.UpperArm!, lastMeasurement.UpperArm!)}
-        />
-        <MeasurementItem
-          title="Quadriceps"
-          startValue={firstMeasurement.Quadriceps!}
-          currentValue={lastMeasurement.Quadriceps!}
-          {...getChangeDetails(firstMeasurement.Quadriceps!, lastMeasurement.Quadriceps!)}
-        />
-      </>
-    );
-  };
-
-  /**
-   * Method list the daily updates
-   * @author basil1112
-   */
   const renderDailyUpdatesList = () => {
     if (historyError) return <button onClick={() => reloadHistory()}>Couldn’t load updates. Retry</button>;
     if (!historyReady) return <p>Loading updates…</p>;
@@ -727,53 +588,6 @@ export default function UpdatesPage() {
   }
 
 
-  //for rendering the bar charts
-  type MetricKey = 'Steps_Percent' | 'Sleep_Percent' | 'Water_Percent';
-
-  const renderBarChart = (
-    weeklyData: IDailyStats[],
-    metricKey: MetricKey,
-    color: string = '#4f46e5',
-    label: string = 'Value'
-  ) => {
-    return (
-      <>
-        {weeklyData.slice(0, 7).map((data, index) => {
-          const percent = Number(data[metricKey]) || 0;
-
-          return (
-            <div
-              key={`${data.WeekDay}-${metricKey}`}
-              className="absolute bottom-10 cursor-pointer"
-              onClick={() =>
-                toast({
-                  title: `${data.WeekDay} ${label}`,
-                  description: `${Math.round(percent)}% of goal`,
-                })
-              }
-              style={{
-                left: `${index * 12 + 5}%`,
-                height: `${percent * 0.8}%`,
-                width: '8%',
-                backgroundColor: color,
-                borderRadius: '4px 4px 0 0',
-              }}
-            >
-              <div className="absolute -bottom-8 text-center w-full text-xs text-gray-500 dark:text-gray-400">
-                {data.WeekDay}
-              </div>
-              <div className="absolute -top-5 text-center w-full text-xs font-medium text-primary-700 dark:text-primary-400">
-                {Math.round(percent)}%
-              </div>
-            </div>
-          );
-        })}
-      </>
-    );
-  };
-
-
-
   const previous = sortedUpdates.find(row => moment(row.DayDate, "DD-MM-YYYY").isBefore(selectedDate, "day"));
   const previousDate = moment(previous?.DayDate, "DD-MM-YYYY");
   const historyPosition = useRef(0);
@@ -781,7 +595,7 @@ export default function UpdatesPage() {
     content.current?.scrollTo(0, activeView === "daily" ? historyPosition.current : 0);
   }, [activeView]);
   return (
-    <div className="pk-updates flex-1 flex flex-col h-full overflow-hidden">
+    <div data-view={activeView} className="pk-updates flex-1 flex flex-col h-full overflow-hidden">
       <header className="flex-shrink-0 bg-gradient-to-r from-teal-950 to-teal-700 px-4 py-4 sm:px-6">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
@@ -863,259 +677,11 @@ export default function UpdatesPage() {
           </section>
         )}
         {activeView === "weekly" ? (
-          <div className="pb-16">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100">Weekly Progress</h2>
-            </div>
-
-            {/* Empty section for spacing only */}
-            <div className="mb-6"></div>
-
-            {/* Progress Highlights */}
-            <div className="grid grid-cols-2 gap-4 mb-6">
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Current Weight</p>
-                    <span className={`text-xs ${weightChange <= 0 ? 'text-red-700 bg-red-100' : 'text-secondary-700 bg-secondary-100'} py-1 px-2 rounded`}>
-                      {weightChange === 0 ? '±0' : weightChange > 0 ? `+${weightChange}` : weightChange}kg
-                    </span>
-                  </div>
-                  <div className="flex items-end">
-                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{latestMeasurement?.Weight || "--"}</span>
-                    <span className="ml-1 text-gray-500 dark:text-gray-400 text-sm mb-1">kg</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800">
-                <CardContent className="p-4">
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-sm text-gray-500 dark:text-gray-400">Body Fat</p>
-                    <span className={`text-xs ${bodyFatChange <= 0 ? 'text-red-700 bg-red-100' : 'text-secondary-700 bg-green-100'} py-1 px-2 rounded`}>
-                      {bodyFatChange === 0 ? '±0' : bodyFatChange > 0 ? `+${bodyFatChange}` : bodyFatChange}%
-                    </span>
-                  </div>
-                  <div className="flex items-end">
-                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{latestMeasurement?.BodyFat || "--"}</span>
-                    <span className="ml-1 text-gray-500 dark:text-gray-400 text-sm mb-1">%</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800">
-                <CardContent className="p-4">
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Waist-Hip Ratio</p>
-                  <div className="flex items-end">
-                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                      {latestMeasurement?.Waist && latestMeasurement?.BodyHip
-                        ? (latestMeasurement.Waist / latestMeasurement.BodyHip).toFixed(2)
-                        : "--"}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800">
-                <CardContent className="p-4">
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">BMR</p>
-                  <div className="flex items-end">
-                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{latestMeasurement?.BMR ?? "--"}</span>
-                    <span className="ml-1 text-gray-500 dark:text-gray-400 text-sm mb-1">cal/day</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800">
-                <CardContent className="p-4">
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">TDEE</p>
-                  <div className="flex items-end">
-                    <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{latestMeasurement?.TDEE ?? "--"}</span>
-                    <span className="ml-1 text-gray-500 dark:text-gray-400 text-sm mb-1">cal/day</span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/*Graph Data Details */}
-            {/*   <GraphDataChart selectedDate={selectedDate} /> */}
-
-            <GraphDataChart selectedDate={selectedDate} darkMode={theme == "dark" ? true : false} />
-
-
-            {/* Body Measurements */}
-            {/*       <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800 overflow-hidden mb-6">
-              <CardHeader className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-row items-center justify-between">
-                <CardTitle className="text-base font-medium text-gray-800 dark:text-gray-200">Body Measurements</CardTitle>
-                <div className="flex gap-2">
-                  <Button
-                    variant="link"
-                    className="text-primary-600 text-sm p-0 h-auto flex items-center"
-                    onClick={() => {
-                      setIsEditing(false);
-                      setEditingItemId(null);
-                      setShowMeasurementForm(true);
-                    }}
-                  >
-                    <svg className="h-4 w-4 mr-1" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M12 5V19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      <path d="M5 12H19" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    Add New
-                  </Button>
-                  {measurements && measurements.length > 0 && (
-                    <Button
-                      variant="link"
-                      className="text-blue-600 text-sm p-0 h-auto flex items-center"
-                      onClick={() => {
-                        if (latestMeasurement) {
-                          setIsEditing(true);
-                          setEditingItemId(latestMeasurement.id);
-                          setShowMeasurementForm(true);
-                        }
-                      }}
-                    >
-                      <svg className="h-4 w-4 mr-1" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M11 4H4C3.44772 4 3 4.44772 3 5V20C3 20.5523 3.44772 21 4 21H19C19.5523 21 20 20.5523 20 20V13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M18.5 2.5C18.7761 2.22386 19.1228 2.07164 19.4885 2.00689C19.8541 1.94214 20.2322 1.96712 20.5844 2.08028C20.9366 2.19344 21.2515 2.39066 21.4945 2.65147C21.7375 2.91229 21.9003 3.2309 21.9672 3.57659C22.034 3.92228 22.0027 4.28037 21.8777 4.61096C21.7526 4.94155 21.5382 5.23511 21.2626 5.45683C20.987 5.67854 20.6501 5.82249 20.2902 5.87533C19.9303 5.92818 19.5629 5.88771 19.22 5.76L15.76 9.22L14.78 8.24L18.24 4.78C18.1123 4.4371 18.0718 4.0697 18.1247 3.70982C18.1775 3.34994 18.3215 3.01302 18.5432 2.73743C18.7649 2.46184 19.0585 2.24746 19.3891 2.12239C19.7197 1.99732 20.0778 1.96605 20.4235 2.03292C20.7692 2.09979 21.0878 2.26255 21.3486 2.50557C21.6094 2.74858 21.803 3.06233 21.9 3.40881" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                      Edit Latest
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-
-              <div className="divide-y divide-gray-100 h-full max-h-64 overflow-scroll">
-
-                {renderMeasurementBar()}
-
-              </div>
-            </Card> */}
-
-            {/* Progress Photos */}
-            <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:border-gray-800 overflow-hidden mb-6">
-              <CardHeader className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex flex-row items-center justify-between">
-                <CardTitle className="text-base font-medium text-gray-800 dark:text-gray-200">Progress Photos</CardTitle>
-                <Button
-                  variant="link"
-                  className="text-primary-600 text-sm p-0 h-auto flex items-center"
-                  onClick={handleUploadPhoto}
-                >
-                  <UploadIcon className="h-4 w-4 mr-1" />
-                  Upload
-                </Button>
-              </CardHeader>
-
-              <CardContent className="p-5">
-                <div className="grid grid-cols-3 gap-3">
-                  {/*
-                    gallery component rendering
-                    only show three files
-                 */}
-                  {renderGalleryProgressFunction({ showAll: false })}
-                </div>
-
-                <Button
-                  variant="outline"
-                  className="mt-4 w-full"
-                  size="sm"
-                  onClick={() => {
-                    setShowPhotoGallery(true)
-                  }}
-                >
-                  View All Photos
-                </Button>
-              </CardContent>
-
-
-            </Card>
-
-
-            {/* Weekly Stats Cards moved after Progress Photos */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              {/* Weekly Step Count */}
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-gray-900 dark:text-gray-100">Step Count</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center mb-4">
-                    <div className="h-16 w-16 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center text-primary-600 dark:text-primary-400 mr-4">
-                      <ActivityIcon className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{weeklyData.length > 0 ? `${weeklyData[weeklyData.length - 1].Steps} Steps` : ""}</div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">Weekly Total</div>
-                    </div>
-                    <div className="ml-auto flex items-center text-green-600">
-                      <ArrowUpIcon className="h-4 w-4 mr-1" />
-                      <span className="text-sm font-medium">--</span>
-                    </div>
-                  </div>
-
-                  <div className="relative h-44 w-full">
-
-                    {renderBarChart(weeklyData, 'Steps_Percent', '#4f46e5', 'Steps')}
-
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Weekly Water Intake */}
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-gray-900 dark:text-gray-100">Water Intake</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center mb-4">
-                    <div className="h-16 w-16 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 mr-4">
-                      <Droplet className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{weeklyData.length > 0 ? `${weeklyData[weeklyData.length - 1].Water} Ltr` : ""}</div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">Weekly Total</div>
-                    </div>
-                    <div className="ml-auto flex items-center text-red-600">
-                      <ArrowUpIcon className="h-4 w-4 mr-1 rotate-180" />
-                      <span className="text-sm font-medium">--</span>
-                    </div>
-                  </div>
-
-                  <div className="relative h-44 w-full">
-
-                    {renderBarChart(weeklyData, 'Water_Percent', '#3b82f6', 'Water')}
-
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Weekly Sleep */}
-              <Card className="shadow-sm border border-gray-100 dark:border-gray-800 dark:bg-gray-900">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-lg text-gray-900 dark:text-gray-100">Sleep Hours</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center mb-4">
-                    <div className="h-16 w-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center text-indigo-600 dark:text-indigo-400 mr-4">
-                      <Clock className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <div className="text-2xl font-bold text-gray-900 dark:text-gray-100">{weeklyData.length > 0 ? `${weeklyData[weeklyData.length - 1].Sleep} Hrs` : ""}</div>
-                      <div className="text-sm text-gray-500 dark:text-gray-400">Weekly Total</div>
-                    </div>
-                    <div className="ml-auto flex items-center text-green-600">
-                      <ArrowUpIcon className="h-4 w-4 mr-1" />
-                      <span className="text-sm font-medium">--</span>
-                    </div>
-                  </div>
-
-                  <div className="relative h-44">
-                    {renderBarChart(weeklyData, 'Sleep_Percent', '#10b981', 'Sleep')}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
+          <WeeklyProgress rows={measurements ?? []} logs={dailyUpdates} goals={goals} selected={selectedDate}
+            move={setSelectedDate} busy={weeklyBusy} failed={weeklyError || historyError}
+            refresh={() => { reloadWeekly(); reloadHistory(); queryClient.invalidateQueries({ queryKey: ["gallery-updates"] }); }}
+            photos={galleryFailed ? <p className="col-span-3">Photos unavailable. Refresh to retry.</p> : renderGalleryProgressFunction({ showAll: false })} upload={handleUploadPhoto}
+            viewAll={() => setShowPhotoGallery(true)} />
         ) : (
           <div>
             <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">Update History</h2>
