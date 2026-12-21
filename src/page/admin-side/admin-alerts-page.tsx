@@ -14,7 +14,7 @@ export default function AdminAlertsPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 pb-24">
       <div className="pt-safe-top">
-        <NotificationsPanel />
+        <NotificationsPanel title="Alerts" />
       </div>
       <MobileAdminNav />
     </div>

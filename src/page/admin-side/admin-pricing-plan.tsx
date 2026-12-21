@@ -111,14 +111,14 @@ export default function PricingPlanManagementScreen() {
     // ── Slide-up form panel ───────────────────────────────────────────────────
     if (selectedUser) {
         return (
-            <div className="min-h-screen bg-gray-50 flex flex-col">
+            <div className="studio min-h-screen flex flex-col">
                 <AdminPageHeader
                     title="Set Coaching Plan"
                     subtitle={`${selectedUser.FirstName} ${selectedUser.LastName}`}
                     onBack={() => { setSelectedUser(null); setForm(EMPTY_FORM); }}
                 />
 
-                <div className="p-4 space-y-4">
+                <div className="studio-body p-4 space-y-4">
                     {/* Current plan summary */}
                     {selectedProfile?.PlanName && (
                         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4">
@@ -146,7 +146,7 @@ export default function PricingPlanManagementScreen() {
                                 placeholder="e.g. 3-Month Transformation"
                                 value={form.PlanName}
                                 onChange={e => setForm(f => ({ ...f, PlanName: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                             />
                         </div>
 
@@ -158,7 +158,7 @@ export default function PricingPlanManagementScreen() {
                                 placeholder="0"
                                 value={form.Price}
                                 onChange={e => setForm(f => ({ ...f, Price: e.target.value }))}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                             />
                         </div>
 
@@ -169,7 +169,7 @@ export default function PricingPlanManagementScreen() {
                                     type="date"
                                     value={form.StartDate}
                                     onChange={e => setForm(f => ({ ...f, StartDate: e.target.value }))}
-                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                 />
                             </div>
                             <div>
@@ -178,14 +178,14 @@ export default function PricingPlanManagementScreen() {
                                     type="date"
                                     value={form.EndDate}
                                     onChange={e => setForm(f => ({ ...f, EndDate: e.target.value }))}
-                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                 />
                             </div>
                         </div>
 
                         {/* Duration preview */}
                         {form.StartDate && form.EndDate && moment(form.EndDate).isAfter(form.StartDate) && (
-                            <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 rounded-lg text-sm text-blue-700">
+                            <div className="flex items-center gap-2 px-3 py-2 bg-teal-50 rounded-lg text-sm text-teal-700">
                                 <Calendar size={14} />
                                 {moment(form.EndDate).diff(moment(form.StartDate), 'days')} days coaching period
                             </div>
@@ -194,7 +194,7 @@ export default function PricingPlanManagementScreen() {
                         <button
                             onClick={handleSave}
                             disabled={saving}
-                            className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600 text-white text-sm font-medium rounded-xl hover:bg-blue-700 disabled:opacity-60"
+                            className="w-full flex items-center justify-center gap-2 py-3 bg-teal-600 text-white text-sm font-medium rounded-xl hover:bg-teal-700 disabled:opacity-60"
                         >
                             <Save size={15} />
                             {saving ? 'Saving…' : 'Save Plan'}
@@ -227,7 +227,7 @@ export default function PricingPlanManagementScreen() {
                                         <div className="flex items-center gap-4 text-xs text-gray-500">
                                             <span>€{record.Price ?? 0}</span>
                                             <span>{record.StartDate ? moment(record.StartDate).format('DD MMM YY') : '—'} → {record.EndDate ? moment(record.EndDate).format('DD MMM YY') : '—'}</span>
-                                            {isActive && days !== null && <span className="text-blue-600 font-medium">{days}d left</span>}
+                                            {isActive && days !== null && <span className="text-teal-600 font-medium">{days}d left</span>}
                                         </div>
                                     </div>
                                 );
@@ -241,10 +241,10 @@ export default function PricingPlanManagementScreen() {
 
     // ── Client list ───────────────────────────────────────────────────────────
     return (
-        <div className="min-h-screen bg-gray-50 pb-24">
-            <AdminPageHeader title="Coaching Plans" subtitle="Manage client plans" />
+        <div className="studio min-h-screen pb-24">
+            <AdminPageHeader title="Pricing plans" subtitle="Coaching · Billing" />
 
-            <div className="p-4 space-y-3">
+            <div className="studio-body p-4 space-y-3">
                 {/* Search */}
                 <div className="relative">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -253,7 +253,7 @@ export default function PricingPlanManagementScreen() {
                         placeholder="Search clients…"
                         value={search}
                         onChange={e => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full pl-9 pr-4 py-2.5 text-sm bg-white border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                 </div>
 
@@ -271,7 +271,7 @@ export default function PricingPlanManagementScreen() {
                                 className="w-full bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3 hover:shadow-md transition-shadow text-left"
                             >
                                 {/* Avatar */}
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center flex-shrink-0">
+                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center flex-shrink-0">
                                     <span className="text-white text-sm font-bold">
                                         {(client.FirstName?.[0] ?? '') + (client.LastName?.[0] ?? '')}
                                     </span>

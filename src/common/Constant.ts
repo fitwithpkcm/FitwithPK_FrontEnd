@@ -2,7 +2,7 @@
 
 //export const BASE_URL = "https://backend.mazhaundo.com";
 export const BASE_URL = import.meta.env.DEV && import.meta.env.MODE === "local-preview"
-    ? "http://127.0.0.1:3202"
+    ? "http://127.0.0.1:5175/preview-api"
     : "https://api.fitwithpk.com";
 /**
  * VAPID public key for Web Push notifications.

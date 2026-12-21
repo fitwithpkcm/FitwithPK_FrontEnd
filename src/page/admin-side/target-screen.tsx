@@ -467,23 +467,23 @@ export default function UserTargetsScreen() {
 
   if (!selectedClient) {
     return (
-      <div className="min-h-screen bg-gray-50 pb-24">
-        <AdminPageHeader title="Insights" subtitle="FitwithPK Admin" />
+      <div className="studio min-h-screen pb-24">
+        <AdminPageHeader title="Analytics & targets" subtitle="Coaching" />
 
-        <div className="p-4">
+        <div className="studio-body p-4">
 
           {/* Client list */}
           <div>
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">Select a Client</p>
-            <div className="space-y-2.5">
+            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-1">Select a client · {coach_client_list.length}</p>
+            <div className="grid gap-3 md:grid-cols-2">
               {coach_client_list.map(client => (
                 <button
                   key={client.IdUser}
                   className="w-full bg-white p-4 rounded-xl border border-gray-100 flex items-center gap-4 hover:shadow-md transition-shadow text-left"
                   onClick={() => { setSelectedClient(client); setActiveTab("targets"); }}
                 >
-                  <div className="w-11 h-11 bg-gradient-to-br from-violet-100 to-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span className="text-violet-700 font-bold text-sm">{client.FirstName?.[0]}{client.LastName?.[0]}</span>
+                  <div className="w-11 h-11 bg-teal-100 rounded-full flex items-center justify-center flex-shrink-0">
+                    <span className="text-teal-700 font-bold text-sm">{client.FirstName?.[0]}{client.LastName?.[0]}</span>
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-gray-800 truncate">{client.FirstName} {client.LastName}</p>
@@ -504,17 +504,17 @@ export default function UserTargetsScreen() {
   // ── Main content ───────────────────────────────────────────────────────────
 
   return (
-    <>
-      <AdminPageHeader title="Insights" subtitle="FitwithPK Admin" />
+    <div className="studio">
+      <AdminPageHeader title="Analytics & targets" subtitle="Coaching" />
 
-      <div className="min-h-screen bg-gray-50 pb-24">
+      <div className="studio min-h-screen pb-24">
         {/* Page header */}
-        <div className="bg-white border-b px-4 pt-4 pb-0">
+        <div className="studio-body bg-white border-b px-4 pt-4 pb-0">
           <div className="flex items-center gap-3 mb-4">
             <button onClick={() => setSelectedClient(null)} className="p-2 hover:bg-gray-100 rounded-full">
               <ArrowLeft size={20} className="text-gray-600" />
             </button>
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-sm">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-600 flex items-center justify-center shadow-sm">
               <Target className="text-white" size={18} />
             </div>
             <div className="flex-1 min-w-0">
@@ -531,7 +531,7 @@ export default function UserTargetsScreen() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === tab.id
-                    ? "border-violet-600 text-violet-700"
+                    ? "border-teal-600 text-teal-700"
                     : "border-transparent text-gray-500 hover:text-gray-700"
                 }`}
               >
@@ -542,7 +542,7 @@ export default function UserTargetsScreen() {
           </div>
         </div>
 
-        <div className="p-4 space-y-4">
+        <div className="studio-body p-4 space-y-4">
 
           {/* ── Analytics Tab ─────────────────────────────────────────────── */}
           {activeTab === "analytics" && (
@@ -553,7 +553,7 @@ export default function UserTargetsScreen() {
                 <select
                   value={analyticsClient}
                   onChange={e => setAnalyticsClient(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-400"
                 >
                   {UserList?.map(c => (
                     <option key={c.IdUser} value={c.IdUser}>{c.FirstName} {c.LastName}</option>
@@ -591,7 +591,7 @@ export default function UserTargetsScreen() {
                       setStartDate(e.target.value);
                       setEndDate(end.toISOString().split("T")[0]);
                     }}
-                    className="text-xs px-2 py-1 border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-violet-400"
+                    className="text-xs px-2 py-1 border border-gray-200 rounded-md focus:outline-none focus:ring-1 focus:ring-teal-400"
                   />
                 </div>
 
@@ -666,7 +666,7 @@ export default function UserTargetsScreen() {
                 min={5000} max={20000} step={500}
                 unit="steps"
                 color="#3B82F6"
-                bgColor="bg-blue-100"
+                bgColor="bg-teal-100"
                 onChange={v => setTargets(p => ({ ...p, steps: v }))}
               />
               <TargetSlider
@@ -687,7 +687,7 @@ export default function UserTargetsScreen() {
                 min={6} max={10} step={0.5}
                 unit="hours"
                 color="#8B5CF6"
-                bgColor="bg-purple-100"
+                bgColor="bg-teal-100"
                 onChange={v => setTargets(p => ({ ...p, sleep: v }))}
                 format={v => v.toFixed(1)}
               />
@@ -712,7 +712,7 @@ export default function UserTargetsScreen() {
                   value={coachFeedback}
                   onChange={e => setCoachFeedback(e.target.value)}
                   placeholder="Add feedback and recommendations…"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-teal-400"
                 />
               </div>
 
@@ -722,7 +722,7 @@ export default function UserTargetsScreen() {
                 className={`w-full py-4 rounded-xl font-semibold flex items-center justify-center gap-2 transition-all ${
                   saved
                     ? "bg-green-500 text-white"
-                    : "bg-gradient-to-r from-violet-600 to-purple-600 text-white hover:from-violet-700 hover:to-purple-700"
+                    : "bg-teal-700 text-white hover:bg-teal-800"
                 }`}
               >
                 {saved ? <><Check size={18} /> Saved!</> : isSaving ? <span className="animate-pulse">Saving…</span> : <><Save size={18} /> Save Targets</>}
@@ -777,6 +777,6 @@ export default function UserTargetsScreen() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

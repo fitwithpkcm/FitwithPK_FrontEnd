@@ -188,3 +188,4 @@ function App() {
 }
 
 export default App;
+import "./page/studio.css";

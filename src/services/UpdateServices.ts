@@ -82,6 +82,7 @@ export const acknowledgeWeeklyUpdate = (params: { IdWeeklyStats: number; IdUser:
 
 export const getWeeklyUpdate = (params: unknown) => {
     return httpCall({
+        timeout: 15000,
         url: API_URL.GET_WEEKLY_UPDATES,
         method: "post",
         data: params

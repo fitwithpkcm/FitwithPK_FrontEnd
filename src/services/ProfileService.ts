@@ -16,6 +16,7 @@ export const getMyCoachDetails = (params: unknown) => {
 // id will be get from token
 export const getLoggedUserDetails = (params: unknown) => {
     return httpCall({
+        timeout: 15000,
         url: API_URL.USERLIST,
         method: "post",
         data: params

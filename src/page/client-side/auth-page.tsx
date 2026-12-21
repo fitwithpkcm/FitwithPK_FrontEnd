@@ -215,15 +215,15 @@ export default function AuthPage() {
   const prevStep = () => setSignupStep((s) => Math.max(s - 1, 0));
 
   const inputClass =
-    "w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 placeholder-gray-400 transition-all duration-200 text-sm";
+    "w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-gray-900 placeholder-gray-400 transition-all duration-200 text-sm";
   const labelClass = "block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5";
   const selectClass = inputClass;
   const textareaClass = `${inputClass} min-h-[80px] resize-y`;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="studio-auth min-h-screen flex">
       {/* Left — Brand panel (hidden on small screens) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 flex-col justify-between p-12 relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-teal-700 via-teal-600 to-teal-700 flex-col justify-between p-12 relative overflow-hidden">
         {/* Background decoration */}
         <div className="absolute inset-0 overflow-hidden">
           <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/5 rounded-full" />
@@ -240,11 +240,11 @@ export default function AuthPage() {
           </div>
 
           <h1 className="text-5xl font-extrabold text-white leading-tight mb-6">
-            Transform your<br />
-            <span className="text-blue-200">fitness journey</span>
+            Your training,<br />
+            <span className="text-teal-200">in one place.</span>
           </h1>
-          <p className="text-blue-100 text-lg leading-relaxed max-w-sm">
-            Track workouts, monitor nutrition, and get personalised coaching — all in one place.
+          <p className="text-teal-100 text-lg leading-relaxed max-w-sm">
+            Keep your workouts, nutrition and coach feedback together.
           </p>
         </div>
 
@@ -258,31 +258,31 @@ export default function AuthPage() {
               <div className="w-8 h-8 bg-white/15 rounded-lg flex items-center justify-center backdrop-blur-sm">
                 <Icon className="w-4 h-4 text-white" />
               </div>
-              <span className="text-blue-100 text-sm font-medium">{text}</span>
+              <span className="text-teal-100 text-sm font-medium">{text}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* Right — Form panel */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12 bg-gray-50">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 bg-gray-50">
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="flex lg:hidden items-center gap-2 mb-8 justify-center">
-            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
+            <div className="w-9 h-9 bg-teal-600 rounded-xl flex items-center justify-center">
               <Dumbbell className="w-5 h-5 text-white" />
             </div>
             <span className="text-gray-900 font-bold text-xl">FitwithPK</span>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+          <div className="bg-white rounded-3xl shadow-lg border border-gray-200 p-5 sm:p-8">
             <div className="mb-6">
               <h2 className="text-2xl font-bold text-gray-900">
                 {activeTab === "login" ? "Welcome back" : "Create account"}
               </h2>
               <p className="text-gray-500 text-sm mt-1">
                 {activeTab === "login"
-                  ? "Sign in to continue your fitness journey"
+                  ? "Sign in to see your plan and progress."
                   : "Tell us about yourself so your coach can personalise your plan"}
               </p>
             </div>
@@ -400,7 +400,7 @@ export default function AuthPage() {
                     <button
                       type="button"
                       onClick={() => { setShowForgotPassword(true); setError(""); }}
-                      className="text-xs font-semibold text-blue-600 hover:text-blue-700 mb-1.5"
+                      className="text-xs font-semibold text-teal-600 hover:text-teal-700 mb-1.5"
                     >
                       Forgot password?
                     </button>
@@ -448,7 +448,7 @@ export default function AuthPage() {
                   {SIGNUP_STEPS.map((step, i) => (
                     <div
                       key={step}
-                      className={`h-1 flex-1 rounded-full ${i <= signupStep ? "bg-blue-600" : "bg-gray-200"}`}
+                      className={`h-1 flex-1 rounded-full ${i <= signupStep ? "bg-teal-600" : "bg-gray-200"}`}
                     />
                   ))}
                 </div>

@@ -21,25 +21,25 @@ export default function SettingsScreen() {
     };
 
     return (
-        <>
+        <div className="studio min-h-screen">
             <AdminPageHeader title="Settings" subtitle="FitwithPK Admin" />
 
             <div className="p-4 pb-20">
 
-                <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 max-w-md mx-auto">
-                    <h2 className="text-lg font-semibold mb-4">User Profile</h2>
+                <div className="bg-white dark:bg-gray-800 rounded-2xl border p-6 max-w-xl mx-auto">
+                    <h2 className="text-lg font-semibold mb-4">Account details</h2>
 
                     <div className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Name</label>
-                            <div className="p-2 bg-gray-50 dark:bg-gray-700 rounded-md">
+                            <div className="p-3 break-words bg-gray-50 dark:bg-gray-700 rounded-md">
                                 <p className="text-gray-900 dark:text-white">{user? user?.info.FirstName : ""}</p>
                             </div>
                         </div>
 
                         <div>
                             <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Email</label>
-                            <div className="p-2 bg-gray-50 dark:bg-gray-700 rounded-md">
+                            <div className="p-3 break-words bg-gray-50 dark:bg-gray-700 rounded-md">
                                 <p className="text-gray-900 dark:text-white">{user?.info.EmailID || 'N/A'}</p>
                             </div>
                         </div>
@@ -59,6 +59,6 @@ export default function SettingsScreen() {
 
             {/* Bottom Navigation */}
             <MobileAdminNav />
-        </>
+        </div>
     );
 }

@@ -28,15 +28,15 @@ function NotifRow({ n, onTap }: { n: AppNotification; onTap: (url: string) => vo
   return (
     <div
       onClick={() => n.url && onTap(n.url)}
-      className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer active:opacity-70 ${isNew(n) ? "bg-blue-50 dark:bg-blue-950/20" : "bg-white dark:bg-gray-900"}`}
+      className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer active:opacity-70 ${isNew(n) ? "bg-teal-50 dark:bg-teal-950/20" : "bg-white dark:bg-gray-900"}`}
     >
       {/* Avatar / icon */}
       <div className="relative flex-shrink-0">
-        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center">
+        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center">
           <span className="text-white text-sm font-bold">{initials}</span>
         </div>
         {/* Small bell badge */}
-        <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-blue-600 border-2 border-white dark:border-gray-900 flex items-center justify-center">
+        <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-teal-600 border-2 border-white dark:border-gray-900 flex items-center justify-center">
           <Bell size={10} className="text-white" />
         </div>
       </div>
@@ -47,7 +47,7 @@ function NotifRow({ n, onTap }: { n: AppNotification; onTap: (url: string) => vo
           <span className="font-bold">{n.title}</span>
           {n.body ? <span className="font-normal text-gray-700 dark:text-gray-300"> {n.body}</span> : null}
         </p>
-        <p className={`text-xs mt-1 font-semibold ${isNew(n) ? "text-blue-500" : "text-gray-400"}`}>
+        <p className={`text-xs mt-1 font-semibold ${isNew(n) ? "text-teal-500" : "text-gray-400"}`}>
           {timeAgo(n.receivedAt)}
         </p>
       </div>
@@ -59,7 +59,7 @@ function NotifRow({ n, onTap }: { n: AppNotification; onTap: (url: string) => vo
 // Used both by the standalone route below (NotificationsPage) and embedded
 // directly inside a floating dialog (e.g. the admin dashboard's bell icon),
 // so it doesn't assume it owns the whole viewport/route.
-export function NotificationsPanel({ onNavigate }: { onNavigate?: (url: string) => void }) {
+export function NotificationsPanel({ onNavigate, title = "Notifications" }: { title?: string; onNavigate?: (url: string) => void }) {
   const { notifications, markAllRead, clearAll } = useNotifications();
   const [, navigate] = useLocation();
   const handleTap = onNavigate ?? navigate;
@@ -77,15 +77,15 @@ export function NotificationsPanel({ onNavigate }: { onNavigate?: (url: string) 
   const earlierNotifs = notifications.filter(n => !isNew(n));
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-950">
+    <div className="studio flex flex-col h-full bg-gray-50 dark:bg-gray-950">
       {/* Header */}
       <header className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 px-4 flex-shrink-0">
         <div className="flex items-center justify-between py-4">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Notifications</h1>
+          <div><p className="studio-label">FitwithPK</p><h1>{title} ({notifications.length})</h1></div>
           {notifications.length > 0 && (
             <button
               onClick={clearAll}
-              className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-red-500 transition-colors px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30"
+              className="flex items-center gap-1.5 text-xs text-white hover:text-red-500 transition-colors px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30"
             >
               <Trash2 size={13} />
               Clear all
@@ -105,14 +105,14 @@ export function NotificationsPanel({ onNavigate }: { onNavigate?: (url: string) 
         {failed && <p role="alert">Couldn’t access notification settings.</p>}
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="studio-body flex-1 overflow-y-auto">
         {notifications.length === 0 ? (
           <div className="flex flex-col items-center justify-center pt-24 gap-4 text-gray-300 dark:text-gray-600">
             <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
               <Bell size={36} />
             </div>
-            <p className="text-base font-medium text-gray-400">No notifications yet</p>
-            <p className="text-sm text-gray-300 dark:text-gray-600 text-center px-8">
+            <p className="text-base font-semibold text-gray-700 dark:text-gray-100">No notifications yet</p>
+            <p className="text-sm text-gray-600 dark:text-gray-300 text-center px-8">
               Updates and reminders will appear here.
             </p>
           </div>

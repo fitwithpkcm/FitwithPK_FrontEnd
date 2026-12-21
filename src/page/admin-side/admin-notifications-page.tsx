@@ -111,7 +111,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-gray-900">
       {/* header */}
-      <div className="flex items-center gap-3 px-4 py-3 bg-blue-600 flex-shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 bg-teal-600 flex-shrink-0">
         <button onClick={onBack} className="p-1.5 text-white/80 hover:text-white">
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -120,7 +120,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-white font-semibold text-sm truncate">{fullName(client)}</p>
-          <p className="text-blue-200 text-[10px]">
+          <p className="text-teal-200 text-[10px]">
             {isFetching ? "updating…" : `${messages.length} message${messages.length !== 1 ? "s" : ""}`}
           </p>
         </div>
@@ -160,7 +160,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
                 )}
                 <div className={`max-w-[75%] px-3.5 py-2.5 text-sm shadow-sm ${
                   isCoach
-                    ? "bg-blue-600 text-white rounded-2xl rounded-br-sm"
+                    ? "bg-teal-600 text-white rounded-2xl rounded-br-sm"
                     : "bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 border border-gray-100 dark:border-gray-700 rounded-2xl rounded-bl-sm"
                 }`}>
                   <p className="leading-relaxed">{msg.text}</p>
@@ -180,7 +180,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
       {/* input — always visible */}
       <div className="flex-shrink-0 border-t border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-3 flex items-end gap-2 relative">
         <textarea
-          className="flex-1 min-h-[44px] max-h-[120px] px-3.5 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-2xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 resize-none focus:ring-2 focus:ring-blue-300 outline-none"
+          className="flex-1 min-h-[44px] max-h-[120px] px-3.5 py-2.5 text-sm border border-gray-200 dark:border-gray-700 rounded-2xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 resize-none focus:ring-2 focus:ring-teal-300 outline-none"
           placeholder="Type a message…" maxLength={1000}
           value={text}
           onChange={e => setText(e.target.value)}
@@ -189,7 +189,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
         <button
           disabled={!text.trim() || sendMutation.isPending}
           onClick={handleSend}
-          className="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white transition-all active:scale-95"
+          className="flex-shrink-0 flex h-10 w-10 items-center justify-center rounded-full bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white transition-all active:scale-95"
         >
           {sendMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
@@ -215,8 +215,8 @@ function ClientRow({ client, unreadCount, lastMessage, onClick }: ClientRowProps
     >
       {/* avatar */}
       <div className="relative flex-shrink-0">
-        <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center">
-          <span className="text-sm font-bold text-blue-600 dark:text-blue-300">{initials(client)}</span>
+        <div className="w-12 h-12 rounded-full bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center">
+          <span className="text-sm font-bold text-teal-600 dark:text-teal-300">{initials(client)}</span>
         </div>
         {unreadCount > 0 && (
           <span className="absolute -top-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white border-2 border-white dark:border-gray-900">
@@ -305,19 +305,20 @@ export function MessengerPanel() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-950">
+    <div className="studio flex flex-col h-full bg-gray-50 dark:bg-gray-950">
       {/* header */}
-      <header className="bg-blue-600 px-4 flex-shrink-0">
+      <header className="bg-teal-600 px-4 flex-shrink-0">
         <div className="pt-5 pb-4">
           <div className="flex items-center justify-between mb-4">
             <div>
+              <p className="studio-label">Coaching</p>
               <h1 className="text-white text-xl font-bold">Messages</h1>
               {totalUnread > 0 && (
-                <p className="text-blue-200 text-xs mt-0.5">{totalUnread} unanswered question{totalUnread > 1 ? "s" : ""}</p>
+                <p className="text-teal-200 text-xs mt-0.5">{totalUnread} unanswered question{totalUnread > 1 ? "s" : ""}</p>
               )}
             </div>
             <button
-              onClick={() => refetchPending()}
+              aria-label="Refresh messages" onClick={() => refetchPending()}
               className="p-2 rounded-full bg-white/10 text-white"
             >
               <RefreshCw className={`h-4 w-4 ${pendingFetching ? "animate-spin" : ""}`} />
@@ -325,23 +326,23 @@ export function MessengerPanel() {
           </div>
           {/* search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-300" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-teal-300" />
             <input
               type="text"
               placeholder="Search clients…"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white/15 text-white placeholder-blue-200 text-sm outline-none focus:bg-white/25 transition-colors"
+              className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-white/15 text-white placeholder-teal-200 text-sm outline-none focus:bg-white/25 transition-colors"
             />
           </div>
         </div>
       </header>
 
       {/* client list */}
-      <div className="flex-1 overflow-y-auto bg-white dark:bg-gray-900 mt-2 rounded-t-2xl shadow-sm">
+      <div className="studio-body flex-1 overflow-y-auto bg-white dark:bg-gray-900 mt-2 rounded-t-2xl shadow-sm">
         {(clientsLoading) && (
           <div className="flex justify-center py-16">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-teal-500" />
           </div>
         )}
 

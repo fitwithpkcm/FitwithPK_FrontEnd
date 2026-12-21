@@ -1,0 +1,60 @@
+.studio.studio, .studio-auth > :last-child, .studio.intake main {
+  background-color: #f3f7f6;
+}
+.dark .studio.h-full, .dark .studio.intake main { background-color: #101d23 }
+.studio > header {
+  background: #101d23;
+  color: white;
+  border: none;
+  padding-inline: max(18px, (100% - 928px) / 2);
+}
+.studio > header h1, .studio-team > div > h1 {
+  font-size: clamp(21px, 4vw, 29px);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  white-space: normal;
+}
+.studio > header p.text-xs, .studio .studio-label {
+  color: #c1fa63;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+  margin-bottom: 5px;
+}
+.studio header input[type=checkbox] { width: 19px; height: 19px; accent-color: #c1fa63 }
+.studio-body { width: min(100%, 960px); margin-inline: auto; min-width: 0 }
+.studio > .studio-body.p-4 { padding-top: 24px }
+.studio > .studio-body.overflow-y-auto {
+  width: min(calc(100% - 24px), 928px);
+  margin-top: 16px;
+  border-radius: 18px;
+}
+.studio-body .bg-white.rounded-xl, .studio-team .bg-white.border, .intake [role=tabpanel] > div {
+  border-radius: 18px;
+  box-shadow: 0 4px 14px #143d3807;
+}
+.studio-body button.bg-white:hover { border-color: #49988a; transform: translateY(-1px) }
+.studio-body button.bg-white { transition: border-color .15s, transform .15s }
+.studio :focus-visible, .studio-auth :focus-visible { outline: 2px solid #269e8e; outline-offset: 2px }
+.studio-team { min-height: 100dvh }
+.studio-team > header { margin: -16px -16px 22px }
+.studio-team > header button { background: #c1fa63; color: #101d23; border-radius: 12px; min-height: 40px }
+.studio-team > form, .studio-team > div:not(.fixed) { max-width: 960px; margin-inline: auto }
+.studio-team .grid > div { min-width: 0; overflow-wrap: anywhere }
+.intake [role=tablist] { background: #dfece9; height: auto }
+.intake [role=tab][data-state=inactive] { color: #365551 }
+.studio-auth > :first-child {
+  background: radial-gradient(ellipse at 90% 80%, #18534d, transparent 65%), #101d23;
+  padding: clamp(48px, 7vw, 120px);
+}
+.studio-auth > :first-child > :first-child > div {
+  background: transparent;
+  border: 1px solid #c1fa632b;
+}
+.studio-auth h1 { font-size: clamp(44px, 5vw, 84px); line-height: 1.04; letter-spacing: -.055em }
+.studio-auth h1 span, .studio-auth > :first-child svg { color: #c1fa63 }
+.studio-auth h2 { letter-spacing: -.035em }
+.studio-auth button[type=submit] { background: #105e55; color: white; min-height: 46px }
+.studio-auth button[type=submit]:hover { background: #104942 }

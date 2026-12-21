@@ -68,3 +68,9 @@
   .pk-check>div {display:block}
   .pk-check .flex-wrap {justify-content:start;margin-top:10px}
 }
+
+.home-health { --paper:var(--surface); --muted:var(--sub); --line:var(--edge); --soft:#f2f7f6; padding-bottom:64px; font-size:14px }
+.dark .home-health { --soft:#0b1c21 }
+.home-health-toggle { width:100%; padding:18px; text-align:left; color:white; background:linear-gradient(120deg,#102f33,#086354); border-radius:20px }
+.home-health-toggle svg { color:#c1fa63 }
+.home-health-toggle[aria-expanded=true] { margin-bottom:16px }

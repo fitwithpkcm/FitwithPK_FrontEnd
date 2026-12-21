@@ -404,7 +404,7 @@ export default function CoachManagementScreen() {
     // Coach Detail View
     if (showCoachDetail && selectedCoach) {
         return (
-            <div className="p-4 pb-20">
+            <div className="studio studio-team p-4 pb-20">
                 <div className="flex items-center justify-between mb-6">
                     <h1 className="text-xl font-bold">Coach Details</h1>
                     <button
@@ -417,7 +417,7 @@ export default function CoachManagementScreen() {
 
                 <div className="space-y-6">
                     {/* Banner and Profile */}
-                    <div className="bg-white rounded-lg border overflow-hidden">
+                    <div className="bg-white rounded-2xl border overflow-hidden">
                         <div
                             className="h-32 bg-gray-200 relative"
                             style={{
@@ -455,7 +455,7 @@ export default function CoachManagementScreen() {
                     </div>
 
                     {/* Contact Information */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                             <Phone size={20} />
                             Contact Information
@@ -470,7 +470,7 @@ export default function CoachManagementScreen() {
 
                     {/* Social Media Links */}
                     {selectedCoach.BasicDetails.social_media?.length > 0 && (
-                        <div className="bg-white rounded-lg border p-6">
+                        <div className="bg-white rounded-2xl border p-6">
                             <h3 className="text-lg font-semibold mb-4">Social Media</h3>
                             <div className="grid grid-cols-2 gap-3">
                                 {selectedCoach.BasicDetails.social_media.map((social) => (
@@ -501,14 +501,14 @@ export default function CoachManagementScreen() {
                     )}
 
                     {/* About */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-3">About</h3>
                         <p className="text-gray-700">{selectedCoach.ProfessionalDetails.about}</p>
                     </div>
 
                     {/* Specializations */}
                     {selectedCoach.ProfessionalDetails.specializations.length > 0 && (
-                        <div className="bg-white rounded-lg border p-6">
+                        <div className="bg-white rounded-2xl border p-6">
                             <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                                 <Tag size={20} />
                                 Specializations
@@ -517,7 +517,7 @@ export default function CoachManagementScreen() {
                                 {selectedCoach.ProfessionalDetails.specializations.map((specialty, index) => (
                                     <span
                                         key={index}
-                                        className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                                        className="px-3 py-1 bg-teal-100 text-teal-800 rounded-full text-sm"
                                     >
                                         {specialty}
                                     </span>
@@ -528,7 +528,7 @@ export default function CoachManagementScreen() {
 
                     {/* Certifications */}
                     {selectedCoach.ProfessionalDetails.certifications.length > 0 && (
-                        <div className="bg-white rounded-lg border p-6">
+                        <div className="bg-white rounded-2xl border p-6">
                             <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                                 <Award size={20} />
                                 Certifications
@@ -557,7 +557,7 @@ export default function CoachManagementScreen() {
                     <div className="flex gap-3">
                         <button
                             onClick={() => startEdit(selectedCoach)}
-                            className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
+                            className="flex-1 px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-medium"
                         >
                             Edit Coach
                         </button>
@@ -575,7 +575,7 @@ export default function CoachManagementScreen() {
 
     if (showAddForm || showEditForm) {
         return (
-            <div className="p-4 pb-20">
+            <div className="studio studio-team p-4 pb-20">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
                     <h1 className="text-xl font-bold">{showEditForm ? 'Edit Coach' : 'Add New Coach'}</h1>
@@ -593,7 +593,7 @@ export default function CoachManagementScreen() {
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Banner Image Upload */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                             <Camera size={20} />
                             Banner Image
@@ -624,7 +624,7 @@ export default function CoachManagementScreen() {
                     </div>
 
                     {/* Profile Picture Upload */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                             <User size={20} />
                             Profile Picture
@@ -655,7 +655,7 @@ export default function CoachManagementScreen() {
 
                     {/* Basic Information */}
                     {/* Basic Information */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4">Basic Information</h3>
                         <div className="space-y-4">
                             <div>
@@ -670,7 +670,7 @@ export default function CoachManagementScreen() {
                                         ...prev,
                                         CoachName: e.target.value
                                     }))}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                     placeholder="Enter coach's full name"
                                 />
                             </div>
@@ -690,7 +690,7 @@ export default function CoachManagementScreen() {
                                             subject: e.target.value
                                         }
                                     }))}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                     placeholder="e.g., Weight Loss, Strength Training, Nutrition"
                                 />
                             </div>
@@ -709,7 +709,7 @@ export default function CoachManagementScreen() {
                                             phone: e.target.value
                                         }
                                     }))}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                     placeholder="+1 (555) 123-4567"
                                 />
                             </div>
@@ -717,7 +717,7 @@ export default function CoachManagementScreen() {
                     </div>
 
                     {/* About */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4">About</h3>
                         <textarea
                             required
@@ -730,13 +730,13 @@ export default function CoachManagementScreen() {
                                     about: e.target.value
                                 }
                             }))}
-                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                             placeholder="Tell us about the coach's experience and approach..."
                         />
                     </div>
 
                     {/* Social Media Links */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4">Social Media Profiles</h3>
                         <div className="space-y-4">
                             {['instagram', 'facebook', 'twitter', 'linkedin', 'youtube', 'tiktok'].map((platform) => {
@@ -771,7 +771,7 @@ export default function CoachManagementScreen() {
                                                         }
                                                     }));
                                                 }}
-                                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                                 placeholder={`https://${platform}.com/username`}
                                             />
                                             {currentLink && (
@@ -800,7 +800,7 @@ export default function CoachManagementScreen() {
 
                     {/* Specializations */}
                     {/* Specializations */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                             <Tag size={20} />
                             Specializations
@@ -828,7 +828,7 @@ export default function CoachManagementScreen() {
                                             }
                                         }
                                     }}
-                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                     placeholder="Add a specialization (e.g., Yoga, CrossFit, Nutrition)"
                                 />
                                 <button
@@ -846,7 +846,7 @@ export default function CoachManagementScreen() {
                                             setNewSpecialization('');
                                         }
                                     }}
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                                    className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700"
                                 >
                                     Add
                                 </button>
@@ -857,7 +857,7 @@ export default function CoachManagementScreen() {
                                     {formData.ProfessionalDetails.specializations.map((specialty, index) => (
                                         <span
                                             key={index}
-                                            className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                                            className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 text-teal-800 rounded-full text-sm"
                                         >
                                             {specialty}
                                             <button
@@ -871,7 +871,7 @@ export default function CoachManagementScreen() {
                                                         }
                                                     }));
                                                 }}
-                                                className="hover:bg-blue-200 rounded-full p-1"
+                                                className="hover:bg-teal-200 rounded-full p-1"
                                             >
                                                 <X size={12} />
                                             </button>
@@ -884,7 +884,7 @@ export default function CoachManagementScreen() {
 
                     {/* Certifications */}
                     {/* Certifications */}
-                    <div className="bg-white rounded-lg border p-6">
+                    <div className="bg-white rounded-2xl border p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-lg font-semibold flex items-center gap-2">
                                 <Award size={20} />
@@ -961,7 +961,7 @@ export default function CoachManagementScreen() {
                                                         }
                                                     }));
                                                 }}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                                 placeholder="e.g., Certified Personal Trainer"
                                             />
                                         </div>
@@ -987,7 +987,7 @@ export default function CoachManagementScreen() {
                                                         }
                                                     }));
                                                 }}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                                                 placeholder="e.g., NASM, ACE, ACSM"
                                             />
                                         </div>
@@ -1045,7 +1045,7 @@ export default function CoachManagementScreen() {
                         </button>
                         <button
                             type="submit"
-                            className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
+                            className="flex-1 px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-medium"
                         >
                             {showEditForm ? 'Update Coach' : 'Add Coach'}
                         </button>
@@ -1059,7 +1059,7 @@ export default function CoachManagementScreen() {
 
     if (showClientAssignment && selectedCoach && Array.isArray(clientDetails) && Array.isArray(alreadyAssigned)) {
         return (
-            <div className="p-4 pb-20">
+            <div className="studio studio-team p-4 pb-20">
                 <div className="flex items-center justify-between mb-6">
                     <h1 className="text-xl font-bold">Assign Clients to {selectedCoach.CoachName}</h1>
                     <button
@@ -1084,7 +1084,7 @@ export default function CoachManagementScreen() {
                             placeholder="Search clients by name or email..."
                             value={clientSearchTerm}
                             onChange={(e) => setClientSearchTerm(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-transparent"
                         />
                     </div>
 
@@ -1100,7 +1100,7 @@ export default function CoachManagementScreen() {
                         </div>
                     ) : (
                         clientDetails.map((client) => (
-                            <div key={client.IdUser} className="bg-white rounded-lg border p-4 flex items-center justify-between">
+                            <div key={client.IdUser} className="bg-white rounded-2xl border p-4 flex items-center justify-between">
                                 <div>
                                     <h3 className="font-medium">{client.FirstName}</h3>
                                     <p className="text-sm text-gray-600">{client.EmailID}</p>
@@ -1120,7 +1120,7 @@ export default function CoachManagementScreen() {
                                         onClick={() => {
                                             handleCoachStudentAssign(selectedCoach.IdCoach, client.IdUser);
                                         }}
-                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                                        className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700"
                                     >
                                         Assign
                                     </button>
@@ -1137,9 +1137,9 @@ export default function CoachManagementScreen() {
 
 
     return (
-        <div className="p-4 pb-20">
+        <div className="studio studio-team p-4 pb-20">
 
-            <AdminPageHeader title="Coach Management" subtitle="FitwithPK Admin" right={
+            <AdminPageHeader title="Coaches" subtitle="Team management" right={
                 <button
                     onClick={() => setShowAddForm(true)}
                     className="px-3 py-1.5 bg-white/20 text-white rounded-lg hover:bg-white/30 flex items-center gap-1.5 text-sm font-medium"
@@ -1150,7 +1150,7 @@ export default function CoachManagementScreen() {
             } />
 
             {/* Coaches List */}
-            <div className="space-y-4">
+            <div className="studio-body grid gap-4 md:grid-cols-2">
                 {coaches?.length === 0 ? (
                     <div className="text-center py-12">
                         <Users size={48} className="mx-auto mb-4 text-gray-400" />
@@ -1158,14 +1158,14 @@ export default function CoachManagementScreen() {
                         <p className="text-gray-500 mb-4">Start by adding your first coach to the system</p>
                         <button
                             onClick={() => { }}
-                            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                            className="px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700"
                         >
                             Add First Coach
                         </button>
                     </div>
                 ) : (
                     coaches?.map((coach) => (
-                        <div key={coach.IdCoach} className="bg-white rounded-lg border overflow-hidden">
+                        <div key={coach.IdCoach} className="bg-white rounded-2xl border overflow-hidden">
                             {/* Banner */}
                             <div
                                 className="h-24 bg-gray-200 relative cursor-pointer"
@@ -1250,7 +1250,7 @@ export default function CoachManagementScreen() {
                                                 href={social.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-gray-500 hover:text-blue-500"
+                                                className="text-gray-500 hover:text-teal-500"
                                             >
                                                 {social.platform === 'Facebook' && <Facebook size={16} />}
                                                 {social.platform === 'Instagram' && <Instagram size={16} />}

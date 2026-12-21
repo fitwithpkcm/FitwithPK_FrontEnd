@@ -50,14 +50,15 @@ export default function PaymentHistoryScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="studio min-h-screen flex flex-col">
       <AdminPageHeader
-        title="Coaching History"
+        title="Payment history"
         subtitle={profileData ? `${profileData.FirstName} ${profileData.LastName}` : undefined}
         onBack={() => navigate(-1)}
       />
 
-      <div className="p-4 space-y-3">
+      <div className="studio-body p-4 space-y-3">
+        <h2 className="font-semibold">Coaching periods ({history.length})</h2>
         {history.length === 0 ? (
           <div className="text-center py-16 text-gray-400">
             <Calendar size={40} className="mx-auto mb-3 opacity-40" />
@@ -80,7 +81,7 @@ export default function PaymentHistoryScreen() {
                   {statusBadge(record)}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
                   <div className="bg-gray-50 rounded-lg p-2.5">
                     <p className="text-xs text-gray-500">Amount</p>
                     <p className="font-semibold text-gray-800">€{record.Price ?? 0}</p>
@@ -98,9 +99,9 @@ export default function PaymentHistoryScreen() {
                     </p>
                   </div>
                   {isActive && daysLeft !== null && (
-                    <div className="bg-blue-50 rounded-lg p-2.5">
-                      <p className="text-xs text-blue-600">Days Left</p>
-                      <p className="font-bold text-blue-700">{daysLeft} days</p>
+                    <div className="bg-teal-50 rounded-lg p-2.5">
+                      <p className="text-xs text-teal-600">Days Left</p>
+                      <p className="font-bold text-teal-700">{daysLeft} days</p>
                     </div>
                   )}
                 </div>

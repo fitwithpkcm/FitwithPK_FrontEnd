@@ -1,12 +1,17 @@
 import axios, { AxiosRequestConfig, AxiosResponse, AxiosError } from "axios";
 import { ManageLocalStorage } from "./Localstorage";
 
+import { BASE_URL } from "../common/Constant";
+
+// Dashboard queries mount before App's first effect.
+axios.defaults.baseURL = BASE_URL;
 axios.defaults.headers.post["Content-Type"] = "application/json";
 axios.defaults.headers.put["Accept"] = "application/json";
 
 interface HttpPayload {
   method?: "get" | "post" | "put" | "delete" | "patch";
   url: string;
+  timeout?: number;
   data?: unknown;
 }
 
@@ -22,6 +27,7 @@ export const httpCall = async (payload: HttpPayload): Promise<AxiosResponse> => 
   const token = userData.token ? userData.token : "";
 
   config.headers = { Token: token };
+  config.timeout = payload.timeout;
   config.method = payload.method ? payload.method : "get";
   config.url = payload.url ? payload.url : "";
 

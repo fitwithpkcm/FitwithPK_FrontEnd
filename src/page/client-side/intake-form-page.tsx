@@ -335,7 +335,7 @@ export default function IntakeFormPage() {
   // Tab navigation
   const tabs = [
     { id: "basic-info", label: "Basic Info" },
-    { id: "measurements", label: "Measurements" },
+    { id: "measurements", label: "Body stats" },
     { id: "diet", label: "Diet" },
     { id: "lifestyle", label: "Lifestyle" },
     { id: "medical", label: "Medical" },
@@ -421,12 +421,12 @@ export default function IntakeFormPage() {
 
 
   return (
-    <div className="flex-1 flex flex-col h-full overflow-hidden">
+    <div className="studio intake flex-1 flex flex-col h-full overflow-hidden">
       {isOnboarding ? (
-        <header className="flex-shrink-0 bg-gradient-to-r from-blue-700 to-blue-600 px-4 py-5 sm:px-6">
-          <p className="text-blue-200 text-xs font-semibold uppercase tracking-wide">Welcome to FitwithPK</p>
+        <header className="flex-shrink-0 bg-gradient-to-r from-teal-700 to-teal-600 px-4 py-5 sm:px-6">
+          <p className="text-teal-200 text-xs font-semibold uppercase tracking-wide">FitwithPK · Step {tabs.findIndex(tab => tab.id === activeTab) + 1} of {tabs.length}</p>
           <h1 className="text-white text-xl font-bold mt-1">Let's set up your profile</h1>
-          <p className="text-blue-100 text-sm mt-1">Complete all sections so your coach can personalise your plan.</p>
+          <p className="text-teal-100 text-sm mt-1">Complete all sections so your coach can personalise your plan.</p>
         </header>
       ) : (
         <PageHeader
@@ -469,9 +469,9 @@ export default function IntakeFormPage() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid grid-cols-3 sm:grid-cols-6 mb-4 min-h-[80px]">
+                <TabsList className="grid grid-cols-3 sm:grid-cols-6 mb-4 h-auto gap-1 rounded-xl">
                   {tabs.map(tab => (
-                    <TabsTrigger key={tab.id} value={tab.id} className="text-xs sm:text-sm p-2">
+                    <TabsTrigger key={tab.id} value={tab.id} className="text-xs py-3 px-1 rounded-lg data-[state=active]:bg-teal-800 data-[state=active]:text-white">
                       {tab.label}
                     </TabsTrigger>
                   ))}
@@ -1171,7 +1171,7 @@ export default function IntakeFormPage() {
                                 {fileName.endsWith('.pdf') ? (
                                   <FileText className="h-5 w-5 text-red-500" />
                                 ) : (
-                                  <ImageIcon className="h-5 w-5 text-blue-500" />
+                                  <ImageIcon className="h-5 w-5 text-teal-500" />
                                 )}
                                 <span className="text-sm  truncate max-w-[180px]">
                                   {fileName}

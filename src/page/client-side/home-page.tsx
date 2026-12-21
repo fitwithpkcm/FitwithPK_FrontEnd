@@ -10,6 +10,7 @@ import { ArrowUpRight, Sun, Moon, Dumbbell, Flame, X, CreditCard, Pill, Check, C
 import { AreaChart, Area, YAxis, ResponsiveContainer } from "recharts";
 import { formatDate, calculatePercentage } from "../../lib/utils";
 import { Link, useLocation } from "wouter";
+import { HomeHealth } from "../../components/health/HomeHealth";
 import { MobileNav } from "../../components/layout/mobile-nav";
 import { HabitTodayCard, habitToday } from "../../components/habits/habit-today-card";
 import { getMyHabitsForDay } from "../../services/HabitService";
@@ -308,7 +309,7 @@ export default function HomePage() {
     { label: 'Sleep', value: latestUpdate?.Sleep, open: () => { setSleepInputOpen(true); } },
   ];
 
-  const { data: loggedUserDetails } = useQuery<Partial<IUser> | null | undefined>({
+  const { data: loggedUserDetails, isLoading: profileLoading } = useQuery<Partial<IUser> | null | undefined>({
     queryKey: LOGGED_USER_DETAILS_QUERY_KEY,
     queryFn: async () => {
       try {
@@ -937,6 +938,8 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
+        {user?.info.IdUser && <HomeHealth key={user.info.IdUser} userId={user.info.IdUser}
+          profile={loggedUserDetails} profileLoading={profileLoading} retryProfile={() => queryClient.invalidateQueries({ queryKey: LOGGED_USER_DETAILS_QUERY_KEY })} />}
       </div>
       </main>
 
