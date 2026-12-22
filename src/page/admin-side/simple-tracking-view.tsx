@@ -11,6 +11,7 @@ import { acknowledgeDailyUpdate, acknowledgeWeeklyUpdate } from "../../services/
 import { useAuth } from "../../hooks/use-auth";
 import { IUpdatesForUser } from "../../interface/IDailyUpdates";
 import { getReviewDate, isDailyUpdateComplete } from "../../lib/dailyUpdateStatus";
+import { ClientBack } from "./ClientBack";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import UserDailyDetailView from "./user-details-view";
 import WeeklyTrackingView from "./weekly-track-view";
@@ -123,7 +124,8 @@ export default function SimpleTrackingView() {
     <header>
       <div className="cr-wrap">
         <div className="cr-title">
-          {active&&<button aria-label="Back to updates" onClick={back}><ArrowLeft size={20}/></button>}
+          {window.history.state?.usr?.clientOrigin ? <ClientBack/> :
+            active&&<button aria-label="Back to updates" onClick={back}><ArrowLeft size={20}/></button>}
           <div><small>{active?"Client history":"Coach dashboard"}</small>
             <h1>{active?fullName(active.client):"Updates"}</h1>
           </div>

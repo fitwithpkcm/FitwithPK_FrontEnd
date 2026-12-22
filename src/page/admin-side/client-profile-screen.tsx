@@ -1,8 +1,11 @@
 import "../routine.css";
+import "./client-profile.css";
+import { clientMeasurements } from "../../lib/clientMeasurements";
+import { ACCESS_STATUS } from "../../common/Constant";
 import {ArrowLeft} from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { User, Calendar, FileText, Eye, Plus, Save, X, CheckCircle, AlertTriangle, Upload, Trash2, Bell, BellOff } from "lucide-react";
+import { Calendar, FileText, Eye, Plus, Save, X, CheckCircle, AlertTriangle, Upload, Trash2, Bell, BellOff } from "lucide-react";
 import { getLoggedUserDetails } from "../../services/ProfileService";
 import { setCoachingPlan, setClientNotificationPreference, uploadMedicalDocument, getMedicalDocuments, deleteMedicalDocument } from "../../services/AdminServices";
 import toast from "react-hot-toast";
@@ -59,6 +62,8 @@ export default function ClientProfileScreen() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [`subscription_date_${selectedUserID}`] });
       queryClient.invalidateQueries({ queryKey: ["coach-userlist"] });
+      queryClient.invalidateQueries({queryKey:["coach-actions"]});
+      queryClient.invalidateQueries({queryKey:["coach-userlist-dashboard"]});
       setShowPlanForm(false);
       setPlanForm({ PlanName: '', Price: '', StartDate: '', EndDate: '' });
       toast.success('Coaching plan saved!');
@@ -331,147 +336,8 @@ export default function ClientProfileScreen() {
   };
 
 
-  const renderMeasurements = () => (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Height</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.height} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Weight</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.weight} kg</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Waist</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.waist} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Hip</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.hip} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Chest</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.chest} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Neck</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.neck} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Biceps</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.biceps} cm</div>
-        </div>
-        <div className="bg-gray-50 p-3 rounded-lg">
-          <div className="text-sm text-gray-500 mb-1">Quadriceps</div>
-          <div className="font-medium">{profileData?.OnBoardUserAttributes?.quadriceps} cm</div>
-        </div>
-      </div>
-    </div>
-  );
 
-  const renderDiet = () => (
-    <div className="space-y-4">
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-1">Diet Type</div>
-        <div className="font-medium">{profileData?.OnBoardUserAttributes?.dietType}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Breakfast</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.breakfast}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Lunch</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.lunch}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Evening Snack</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.eveningSnack}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Dinner</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.dinner}</div>
-      </div>
-
-      <div className="bg-orange-50 p-3 rounded-lg border border-orange-200">
-        <div className="text-sm text-orange-700 font-medium mb-2">Skipped Meals</div>
-        <div className="text-sm text-orange-600">{profileData?.OnBoardUserAttributes?.skipMeals}</div>
-      </div>
-
-      <div className="bg-yellow-50 p-3 rounded-lg border border-yellow-200">
-        <div className="text-sm text-yellow-700 font-medium mb-2">Disliked Foods</div>
-        <div className="text-sm text-yellow-600">{profileData?.OnBoardUserAttributes?.dislikedFoods}</div>
-      </div>
-
-      <div className="bg-red-50 p-3 rounded-lg border border-red-200">
-        <div className="text-sm text-red-700 font-medium mb-2">Dietary Restrictions</div>
-        <div className="text-sm text-red-600">{profileData?.OnBoardUserAttributes?.dietaryRestrictions}</div>
-      </div>
-    </div>
-  );
-
-  const renderLifestyle = () => (
-    <div className="space-y-4">
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Smoking & Drinking Habits</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.smokingDrinking}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Daily Activity Level</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.activityLevel}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Sleep Pattern</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.sleepHours}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Current Exercise Routine</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.currentExercise}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Workout Preference</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.workoutPreference}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Time Available for Workouts</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.workoutAvailability}</div>
-      </div>
-
-      <div className="bg-yellow-50 p-3 rounded-lg border border-yellow-200">
-        <div className="text-sm text-yellow-700 font-medium mb-2">Stress & Schedule</div>
-        <div className="text-sm text-yellow-600">{profileData?.OnBoardUserAttributes?.stressLevel}</div>
-      </div>
-    </div>
-  );
-
-  const renderMedical = () => (
-    <div className="space-y-6">
-      <div className="grid gap-4">
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-          <div className="text-sm font-medium text-gray-700 mb-2">Medical Conditions</div>
-          <div className="text-gray-600">{profileData?.OnBoardUserAttributes?.medicalConditions}</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-          <div className="text-sm font-medium text-gray-700 mb-2">Current Medications</div>
-          <div className="text-gray-600">{profileData?.OnBoardUserAttributes?.medications}</div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-          <div className="text-sm font-medium text-gray-700 mb-2">Supplement Preferences</div>
-          <div className="text-gray-600">{profileData?.OnBoardUserAttributes?.supplementWillingness}</div>
-        </div>
-      </div>
-
+  const renderMedical = () => (<div>
       {/* Medical Documents & Blood Reports */}
       <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-xl border border-blue-100">
         <div className="flex items-center justify-between mb-4">
@@ -600,114 +466,91 @@ export default function ClientProfileScreen() {
     </div>
   );
 
-  const renderGoals = () => (
-    <div className="space-y-4">
-      <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
-        <div className="text-sm text-blue-700 font-medium mb-2">Fitness Goals</div>
-        <div className="text-sm text-blue-600">{profileData?.OnBoardUserAttributes?.fitnessGoals}</div>
-      </div>
 
-      <div className="bg-orange-50 p-3 rounded-lg border border-orange-200">
-        <div className="text-sm text-orange-700 font-medium mb-2">Biggest Challenge</div>
-        <div className="text-sm text-orange-600">{profileData?.OnBoardUserAttributes?.biggestChallenge}</div>
-      </div>
+  const scroll = useRef<HTMLElement>(null);
+  const restored = useRef(false);
+  const jump = (id:string) => document.getElementById(id)?.scrollIntoView({block:"start"});
+  useEffect(()=>{
+    if (!profileData || !scroll.current || restored.current) return;
+    restored.current = true;
+    const top = window.history.state?.profileTop;
+    if (top != null) scroll.current.scrollTop = top;
+    else if (location.state?.managePlan) jump("plan");
+  },[profileData,location.state]);
 
-      <div className="bg-red-50 p-3 rounded-lg border border-red-200">
-        <div className="text-sm text-red-700 font-medium mb-2">Challenging Habits</div>
-        <div className="text-sm text-red-600">{profileData?.OnBoardUserAttributes?.challengingHabits}</div>
-      </div>
+  const go = (url:string) => {
+    window.history.replaceState({...window.history.state,profileTop:scroll.current?.scrollTop},"");
+    navigate(url,{state:{selectedUserID,clientOrigin:"client profile"}});
+  };
+  const p = clientMeasurements(profileData ?? {});
+  const birth = p.dob || profileData?.DateOfBirth;
+  const dob = parseDob(birth);
+  const name = [profileData?.FirstName,profileData?.LastName].filter(Boolean).join(" ");
+  const status = profileData?.ActiveStatus ?? location.state?.clientStatus;
+  const active = status == null || status === ACCESS_STATUS.ACTIVE.NUMBER;
+  const unit = (value?:number, suffix="cm") => value && value>0 ? value+" "+suffix : undefined;
 
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Past Diet Experience</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.pastDietExperience}</div>
-      </div>
-
-      <div className="bg-gray-50 p-3 rounded-lg">
-        <div className="text-sm text-gray-500 mb-2">Past Coaching Experience</div>
-        <div className="text-sm">{profileData?.OnBoardUserAttributes?.pastCoachExperience}</div>
-      </div>
-
-      <div className="bg-purple-50 p-3 rounded-lg border border-purple-200">
-        <div className="text-sm text-purple-700 font-medium mb-2">Motivation</div>
-        <div className="text-sm text-purple-600">{profileData?.OnBoardUserAttributes?.motivation}</div>
-      </div>
-    </div>
-  );
-
-  // Consolidated client profile view
-
-  const sections=["Overview","Intake","Medical","Plan"] as const;
-  const [section,setSection]=useState<typeof sections[number]>(location.state?.managePlan?"Plan":"Overview");
-  const name=[profileData?.FirstName,profileData?.LastName].filter(Boolean).join(" ");
-  const go=(url:string)=>navigate(url,{state:{selectedUserID}});
   return <div className="rt-page rt-client">
     <header className="rt-head"><div className="rt-wrap">
       <div className="rt-row">
-        <button aria-label="Back to clients" onClick={()=>selectedUserID?navigate(-1):navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}><ArrowLeft size={20}/></button>
+        <button aria-label="Back" onClick={()=>selectedUserID?navigate(-1):navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}><ArrowLeft size={20}/></button>
         <h1>{name||"Client profile"}</h1>
       </div>
-      {profileData&&<div className="rt-switch">{sections.map(s=>
-        <button key={s} onClick={()=>setSection(s)} aria-pressed={section===s}>{s}</button>)}</div>}
+      {profileData && <nav aria-label="Jump to profile section" className="rt-switch">
+        {["Overview","Intake","Medical","Plan"].map(label=>
+          <button key={label} onClick={()=>jump(label.toLowerCase())}>{label}</button>)}
+      </nav>}
     </div></header>
-    <main key={section}><div className="rt-wrap rt-stack">
+    <main ref={scroll}><div className="rt-wrap rt-stack">
       {!selectedUserID?<button className="rt-card" onClick={()=>navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}>Choose a client</button>:
         loadingProfile?<p>Loading profile…</p>:!profileData?<button onClick={()=>retryProfile()}>Unable to load profile. Retry</button>:<>
-        {section==="Overview"&&<>
-          <section className="rt-banner">
-            <small>{profileData.PlanName||"No plan assigned"}</small>
-            <h2>{profileData.OnBoardUserAttributes?.fitnessGoals||"Goal not recorded"}</h2>
-            <p>{[profileData.EmailID,profileData.Mobile].filter(Boolean).join(" · ")}</p>
-            <div className="rt-shortcuts">
-              <button onClick={()=>go(RENDER_URL.ADMIN_UPDATES)}>Check-ins</button>
-              <button onClick={()=>go(RENDER_URL.ADMIN_MEAL_PLAN)}>Meals</button>
-              <button onClick={()=>go(RENDER_URL.ADMIN_WORKOUT_PLAN)}>Workouts</button>
-              <button onClick={()=>go(RENDER_URL.ADMIN_SUPPLEMENTS)}>Supplements</button>
-            </div>
-          </section>
-      <button className="rt-card w-full text-left" onClick={()=>go(RENDER_URL.ADMIN_CLIENT_HEALTH)}>
-        <strong className="block">Health overview →</strong>
-        <span className="text-sm">Energy, BMI, waist ratios and cardiovascular risk</span>
-      </button>
-      {/* Basic Information */}
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-          <User className="w-5 h-5 text-blue-600" />
-          Personal Information
-        </h3>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="bg-gray-50 p-3 rounded-lg">
-            <div className="text-sm text-gray-500 mb-1">Date of Birth</div>
-            <div className="font-medium">
-              {(() => {
-                const dob = parseDob(profileData?.OnBoardUserAttributes?.dob ?? profileData?.DateOfBirth);
-                return dob ? moment(dob).format("DD MMM YYYY") : "—";
-              })()}
-            </div>
-          </div>
-          <div className="bg-gray-50 p-3 rounded-lg">
-            <div className="text-sm text-gray-500 mb-1">Age</div>
-            <div className="font-medium">
-              {(() => {
-                const age = ageFromDob(profileData?.OnBoardUserAttributes?.dob ?? profileData?.DateOfBirth)
-                  ?? profileData?.OnBoardUserAttributes?.age;
-                return age != null ? `${age} years` : "—";
-              })()}
-            </div>
-          </div>
-          <div className="bg-gray-50 p-3 rounded-lg">
-            <div className="text-sm text-gray-500 mb-1">Gender</div>
-            <div className="font-medium">{profileData?.OnBoardUserAttributes?.gender}</div>
-          </div>
-          <div className="bg-gray-50 p-3 rounded-lg">
-            <div className="text-sm text-gray-500 mb-1">Profession</div>
-            <div className="font-medium">{profileData?.OnBoardUserAttributes?.profession}</div>
-          </div>
-          <div className="bg-gray-50 p-3 rounded-lg">
-            <div className="text-sm text-gray-500 mb-1">Location</div>
-            <div className="font-medium">{profileData?.OnBoardUserAttributes?.location}</div>
-          </div>
-        </div>
-      </div>
+
+      <section id="overview" className="rt-banner">
+        <small>{profileData.PlanName || "No plan assigned"}{profileData.EndDate && " · Ends "+moment(profileData.EndDate).format("D MMM YYYY")}</small>
+        <h2>{p.fitnessGoals || "Goal not recorded"}</h2>
+        <p>{[profileData.EmailID,profileData.Mobile].filter(Boolean).join(" · ")}</p>
+        {active ? <div className="rt-shortcuts">
+          <button onClick={()=>go(RENDER_URL.ADMIN_UPDATES)}>Check-ins</button>
+          <button onClick={()=>go(RENDER_URL.ADMIN_MEAL_PLAN)}>Meals</button>
+          <button onClick={()=>go(RENDER_URL.ADMIN_WORKOUT_PLAN)}>Workouts</button>
+          <button onClick={()=>go(RENDER_URL.ADMIN_SUPPLEMENTS)}>Supplements</button>
+        </div> : <p>Coaching tools are available when the account is active.</p>}
+      </section>
+      <section className="coach-facts">
+        <Facts title="Client details" items={[
+          ["Age",ageFromDob(birth) ?? p.age],["Gender",p.gender],
+          ["Date of birth",dob && moment(dob).format("D MMM YYYY")],["Profession",p.profession || profileData.Profession],
+          ["Location",p.location],["Address",profileData.Address]
+        ]}/>
+        <Facts title="Measurements" action={<button onClick={()=>go(RENDER_URL.ADMIN_CLIENT_HEALTH)}>Health overview →</button>} items={[
+          ["Profile weight",unit(p.weight,"kg")],["Target",unit(profileData.MainBodyAttributes?.target_weight,"kg")],
+          ["Height",unit(p.height)],["Waist",unit(p.waist)],["Hip",unit(p.hip)],["Chest",unit(p.chest)],
+          ["Neck",unit(p.neck)],["Biceps",unit(p.biceps)],["Quadriceps",unit(p.quadriceps)]
+        ]}/>
+      </section>
+      <section id="intake" className="coach-facts">
+        <Facts title="Goals & motivation" items={[
+          ["Motivation",p.motivation],["Biggest challenge",p.biggestChallenge],["Challenging habits",p.challengingHabits],
+          ["Past coaching",p.pastCoachExperience],["Past diets",p.pastDietExperience]
+        ]}/>
+        <Facts title="Training & lifestyle" items={[
+          ["Activity",p.activityLevel],["Current exercise",p.currentExercise],["Preference",p.workoutPreference],
+          ["Availability",p.workoutAvailability],["Sleep (hours)",p.sleepHours],["Stress",p.stressLevel],["Smoking / drinking",p.smokingDrinking]
+        ]}/>
+        <Facts title="Nutrition preferences" items={[
+          ["Diet",p.dietType],["Restrictions",p.dietaryRestrictions],["Dislikes",p.dislikedFoods],
+          ["Skipped meals",p.skipMeals],["Open to supplements",p.supplementWillingness]
+        ]}/>
+        <Facts title="Typical meals" items={[
+          ["Early morning",p.morningMeal],["Breakfast",p.breakfast],["Lunch",p.lunch],["Evening snack",p.eveningSnack],["Dinner",p.dinner]
+        ]}/>
+      </section>
+      <section id="medical" className="coach-facts">
+        <Facts title="Medical history" items={[["Conditions",p.medicalConditions],["Medications",p.medications]]}/>
+      </section>
+      {renderMedical()}
+      <h2 id="plan">Coaching plan</h2>
+      {renderPaymentDetail()}
       {/* Notification Preference */}
       <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
         <div className="flex items-center justify-between gap-3">
@@ -726,7 +569,7 @@ export default function ClientProfileScreen() {
               </p>
             </div>
           </div>
-          <Switch
+          <Switch aria-label="Push notifications"
             checked={notificationsEnabled}
             disabled={savingNotificationPreference}
             onCheckedChange={(checked) => saveNotificationPreference(checked)}
@@ -734,36 +577,17 @@ export default function ClientProfileScreen() {
         </div>
       </div>
 
-        </>}
-        {section==="Intake"&&<>
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Body Measurements</h3>
-        {renderMeasurements()}
-      </div>
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Goals</h3>
-        {renderGoals()}
-      </div>
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Diet Data</h3>
-        {renderDiet()}
-      </div>
 
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Lifestyle</h3>
-        {renderLifestyle()}
-      </div>
-
-        </>}
-        {section==="Medical"&&(
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800 mb-4">Medical Details</h3>
-        {renderMedical()}
-      </div>
-
-        )}
-        {section==="Plan"&&renderPaymentDetail()}
       </>}
     </div></main>
   </div>;
+}
+
+function Facts({title,items,action}:{title:string;items:[string,React.ReactNode][];action?:React.ReactNode}) {
+  return <article className="rt-card">
+    <header><h2>{title}</h2>{action}</header>
+    <dl>{items.map(([label,value])=><div key={label}>
+      <dt>{label}</dt><dd>{value == null || value === "" ? "—" : value}</dd>
+    </div>)}</dl>
+  </article>;
 }

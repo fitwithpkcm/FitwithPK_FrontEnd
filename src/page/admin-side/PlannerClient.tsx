@@ -73,8 +73,13 @@ export function PlannerClient({clients, selected, onPick, date, meals=false, gua
       <span><strong>{name(client)}</strong><small>{client.PlanName || client.EmailID}</small></span>
       <ChevronDown size={17}/>
     </button>
-    <button onClick={()=>run(()=>navigate(meals?RENDER_URL.ADMIN_WORKOUT_PLAN:RENDER_URL.ADMIN_MEAL_PLAN,
-      {state:{selectedUserID:selected, plannerDate:date}}))}>
+    <button onClick={()=>run(()=>{
+      const current = window.history.state;
+      const selection = {selectedUserID:selected, plannerDate:date};
+      window.history.replaceState({...current,usr:{...current?.usr,...selection}}, "");
+      navigate(meals?RENDER_URL.ADMIN_WORKOUT_PLAN:RENDER_URL.ADMIN_MEAL_PLAN,
+        {state:{...selection,clientOrigin:meals?"meals":"workouts"}});
+    })}>
       <ArrowRightLeft size={15}/>{meals?"Workouts":"Meals"}
     </button>
     <Dialog open={open} onOpenChange={setOpen}>

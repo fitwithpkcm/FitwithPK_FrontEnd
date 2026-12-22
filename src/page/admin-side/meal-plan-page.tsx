@@ -1,3 +1,4 @@
+import { ClientBack } from "./ClientBack";
 import { ClientDirectory, PlannerClient } from "./PlannerClient";
 "use client";
 
@@ -1618,6 +1619,7 @@ export default function AdminMealPlanPage() {
       ══════════════════════════════════════════════════════════ */}
       <header className="cp-header">
         <div className="cp-title">
+          <ClientBack guard={guardedNavigate}/>
           <h1><UtensilsCrossed size={21}/> Meals</h1>
           {selectedUserId && clientQueries.length>0 && (
             <button aria-label="Client questions" onClick={()=>setQaOpen(true)}>

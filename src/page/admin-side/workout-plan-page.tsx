@@ -1,3 +1,4 @@
+import { ClientBack } from "./ClientBack";
 import { ClientDirectory, PlannerClient } from "./PlannerClient";
 import { useAuth } from "../../hooks/use-auth";
 "use client";
@@ -2157,7 +2158,7 @@ export default function AdminWorkoutPlanPage() {
       <header className="cp-header">
         <div className="cp-title">
           {resource?<><button aria-label="Back to workouts" onClick={()=>setResource(null)}><ChevronLeft size={18}/></button><h1>Workout library</h1></>:
-            <><h1><Dumbbell size={21}/> Workouts</h1>
+            <><ClientBack/><h1><Dumbbell size={21}/> Workouts</h1>
               {selectedClient && pageTab==="workouts" && <button aria-label="Recently deleted" title="Recently deleted" onClick={()=>setDeletedOpen(true)}><RotateCcw size={17}/></button>}
               <button className="wp-library" onClick={()=>setResource("templates")}><BookOpen size={16}/>Library</button></>}
         </div>

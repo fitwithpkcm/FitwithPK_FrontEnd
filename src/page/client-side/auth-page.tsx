@@ -19,6 +19,7 @@ interface UserType {
 // Full onboarding profile, collected during registration itself so no
 // separate "complete your profile" step is needed after first login.
 interface OnboardProfile {
+  weight?: number;
   dob: string;
   gender: string;
   profession: string;
@@ -530,6 +531,12 @@ export default function AuthPage() {
                         <option value="other">Other</option>
                         <option value="prefer-not-to-say">Prefer not to say</option>
                       </select>
+                    </div>
+                    <div>
+                      <label className={labelClass} htmlFor="signup-weight">Weight (kg, optional)</label>
+                      <input id="signup-weight" type="number" step="any" min="0.01" inputMode="decimal" value={profile.weight ?? ""}
+                        onChange={e=>setField("weight", e.target.value ? Number(e.target.value) : undefined)}
+                        className={inputClass} placeholder="Weight in kg" />
                     </div>
                     <div>
                       <label className={labelClass}>Profession</label>

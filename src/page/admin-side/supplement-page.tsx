@@ -16,6 +16,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
 import { Card, CardContent } from "../../components/ui/card";
+import { ClientBack } from "./ClientBack";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../../components/ui/dialog";
 import { queryClient } from "../../lib/queryClient";
@@ -409,7 +410,8 @@ export default function AdminSupplementPage() {
     <div className="cp-page rt-coach">
       <header className="cp-header">
         <div className="cp-title">
-          {selectedClient&&<button aria-label="Choose another client" onClick={()=>setSelectedClient(null)}><BackIcon size={18}/></button>}
+          {window.history.state?.usr?.clientOrigin ? <ClientBack/> :
+            selectedClient&&<button aria-label="Choose another client" onClick={()=>setSelectedClient(null)}><BackIcon size={18}/></button>}
           <h1><PillIcon size={21}/>{selectedClientName||"Supplements"}</h1>
         </div>
         {selectedClient&&<div className="wp-switch" role="group" aria-label="Supplements">

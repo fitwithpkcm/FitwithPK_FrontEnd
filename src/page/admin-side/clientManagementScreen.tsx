@@ -19,6 +19,7 @@ import { useNavigate } from "react-router-dom";
 import { ThreadView } from "./admin-notifications-page";
 import toast from "react-hot-toast";
 import "./roster.css";
+import { clientMeasurements } from "../../lib/clientMeasurements";
 
 const { ACTIVE, PAUSE, DE_ACTIVE, DELETE, PENDING, PAYMENT_FAILED } = ACCESS_STATUS;
 const statuses = new Map<number,string>([
@@ -47,7 +48,7 @@ function summarize(client:IUser, logs:IUpdatesForUser[]|undefined, unread:number
   const adherence = eligible ? Math.round(100*week.filter(Boolean).length/eligible) : null;
   const sorted = [...(logs??[])].sort((a,b)=>moment(b.Day,"DD-MM-YYYY").valueOf()-moment(a.Day,"DD-MM-YYYY").valueOf());
   const weights = sorted.filter((l,i)=>Number(l.Weight)>0 && sorted.findIndex(s=>s.Day===l.Day && Number(s.Weight)>0)===i);
-  const weight = weights.length ? Number(weights[0].Weight) : null;
+  const weight = weights.length ? Number(weights[0].Weight) : clientMeasurements(client).weight ?? null;
   const change = weights.length>1 ? Number((Number(weights[0].Weight)-Number(weights[1].Weight)).toFixed(1)) : null;
   const end = client.EndDate ? moment(client.EndDate).startOf("day") : null;
   const days = end?.isValid()?end.diff(today,"days"):null;
@@ -61,7 +62,7 @@ function summarize(client:IUser, logs:IUpdatesForUser[]|undefined, unread:number
   };
   const last = sorted.length ? moment(sorted[0].Day,"DD-MM-YYYY").valueOf() : null;
   const points = weights.filter(l=>dates.includes(l.Day!) || l.Day===today.format("DD-MM-YYYY")).reverse();
-  return { client, name:display(client), status, active, week, eligible, dates, adherence, weight, change, days, last, points, attention, unread };
+  return { client, name:display(client), status, active, week, eligible, dates, adherence, weight, profileWeight: !weights.length && weight!=null, change, days, last, points, attention, unread };
 }
 type Row = ReturnType<typeof summarize>;
 
@@ -84,11 +85,12 @@ export default function ClientManagementScreen() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const email=user?.info?.EmailID;
-  const [searchTerm,setSearchTerm]=useState("");
-  const [status,setStatus]=useState("All");
-  const [flag,setFlag]=useState<Flag|null>(null);
-  const [sort,setSort]=useState<Sort>("status");
-  const [reverse,setReverse]=useState(false);
+  const saved = window.history.state?.clientFilters;
+  const [searchTerm,setSearchTerm]=useState<string>(saved?.searchTerm ?? "");
+  const [status,setStatus]=useState<string>(saved?.status ?? "Active");
+  const [flag,setFlag]=useState<Flag|null>(saved?.flag ?? null);
+  const [sort,setSort]=useState<Sort>(saved?.sort ?? "status");
+  const [reverse,setReverse]=useState<boolean>(saved?.reverse ?? false);
   const [selected,setSelected]=useState<number>();
   const [mode,setMode]=useState<"profile"|"edit"|"chat">("profile");
   const today=moment().startOf("day");
@@ -178,15 +180,16 @@ export default function ClientManagementScreen() {
   });
   function open(r:Row,view:typeof mode="profile"){setSelected(r.client.IdUser);setMode(view);}
   function go(r:Row,url:string,managePlan=false){
-    navigate(url,{state:{selectedUserID:r.client.IdUser,managePlan}});
+    window.history.replaceState({...window.history.state,clientFilters:{searchTerm,status,flag,sort,reverse}}, "");
+    navigate(url,{state:{selectedUserID:r.client.IdUser,managePlan,clientStatus:r.client.ActiveStatus,clientOrigin:"clients"}});
   }
   function change(r:Row,label:string,value:number){
     if(window.confirm(label+" "+r.name+"?"+(value===DELETE.NUMBER?" This cannot be undone.":"")))update.mutate({client:r.client,value});
   }
   const planLeft=(days:number|null)=>days==null?"—":days<0?"Expired":days===0?"Today":days+"d";
-  const delta=(r:Row)=>r.change==null?"":(r.change>0?"+":"")+r.change+" kg";
+  const delta=(r:Row)=>r.profileWeight?"Profile":r.change==null?"":(r.change>0?"+":"")+r.change+" kg";
   const available=(key:Flag)=>roster.data && (key==="messages"?inbox.data:key==="expiry"||activity.data);
-  const clear=()=>{setStatus("All");setFlag(null);setSearchTerm("");};
+  const clear=()=>{setStatus("Active");setFlag(null);setSearchTerm("");};
 
   return (<div className="roster">
     <header><div className="rs-width">
@@ -212,7 +215,7 @@ export default function ClientManagementScreen() {
       {(activity.isError||inbox.isError)&&<p role="alert">{activity.isError?"Activity":"Messages"} unavailable. <button onClick={()=>{activity.refetch();inbox.refetch()}}>Retry</button></p>}
       <div className="rs-heading">
         <h2>{flags.find(f=>f[0]===flag)?.[1]??(status==="All"?"All clients":status)} <small>{visible.length}</small></h2>
-        {(flag||searchTerm||status!=="All")&&<button onClick={clear}>Clear filters</button>}
+        {(flag||searchTerm||status!=="Active")&&<button onClick={clear}>Clear filters</button>}
         <select aria-label="Sort clients" value={sort} onChange={e=>{setSort(e.target.value as Sort);setReverse(false)}}>
           {columns.map(([key,label])=><option key={key} value={key}>{label}</option>)}
         </select>
@@ -224,7 +227,7 @@ export default function ClientManagementScreen() {
           <button onClick={()=>{setReverse(key===sort&&!reverse);setSort(key)}}>{label} {sort===key?(reverse?"↓":"↑"):""}</button></th>)}<th aria-label="Actions"/></tr></thead>
         <tbody>{visible.map(r=>{
           const c=r.client;
-          return <tr key={c.IdUser}>
+          return <tr key={c.IdUser} data-status={r.status}>
             <td><button className="rs-name" onClick={()=>open(r)}>
               <i>{c.FirstName?.[0]}{c.LastName?.[0]}</i><span><strong>{r.name} {!!r.unread&&<MessageCircle size={14}/>}</strong><small>{c.PlanName||"No plan assigned"}</small></span>
             </button></td>

@@ -1,0 +1,13 @@
+.rt-client main {scroll-padding-top:16px}
+.rt-client .rt-switch button:hover,.rt-client .rt-switch button:focus-visible {background:#ffffff19;color:white}
+.rt-client .rt-banner {overflow-wrap:anywhere}
+.coach-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.coach-facts article {padding:18px}
+.coach-facts header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.coach-facts header button {font-size:13px;font-weight:650;color:var(--accent)}
+.coach-facts dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}
+.coach-facts dl>div {border-top:1px solid var(--line);padding:10px 0}
+.coach-facts dt {font-size:12px;color:var(--muted)}
+.coach-facts dd {font-size:15px;font-weight:600;white-space:pre-line}
+#medical article {border-left:4px solid #e8ad50}
+@media(min-width:800px){#overview + .coach-facts article:last-child dl{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -86,7 +86,7 @@ export function ActionQueue({compact=false}:{compact?:boolean}) {
     setDraft({student,issue,action,message,days:1});
   }
   function visit(path:string,id:number) {
-    navigate(path,{state:{selectedUserID:id}});
+    navigate(path,{state:{selectedUserID:id,clientOrigin:"action centre"}});
   }
   return <section className={compact?"ac ac-preview":"ac"} aria-label="Coach action centre">
     {compact && <div className="ac-heading"><h2>Action centre</h2>

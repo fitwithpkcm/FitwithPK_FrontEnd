@@ -35,7 +35,7 @@ export default function ClientHealth() {
   const result = coach && id ? query.data : undefined;
   return <div className="rt-page health-view">
     <header className="rt-head"><div className="rt-wrap flex items-center gap-3">
-      <button aria-label="Back to clients" className="rounded-xl bg-white/10 p-2" onClick={() => navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}><ArrowLeft size={20}/></button>
+      <button aria-label="Back" className="rounded-xl bg-white/10 p-2" onClick={() => id ? navigate(-1) : navigate(RENDER_URL.ADMIN_CLIENT_MANAGEMENT)}><ArrowLeft size={20}/></button>
       <div><small>Coach · Health overview</small>
         <h1>{result ? [result.client.FirstName, result.client.LastName].join(" ") : "Client measurements"}</h1>
       </div>
