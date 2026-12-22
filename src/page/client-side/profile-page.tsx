@@ -1,3 +1,4 @@
+import { NotificationPopover } from "./notifications-page";
 import "../routine.css";
 import {getWeeklyUpdate} from "../../services/UpdateServices";
 import {chronologicalMeasurements} from "../../lib/coachMeasurements";
@@ -279,7 +280,7 @@ export default function ProfilePage() {
               <div className="rt-links">
                 <button onClick={()=>navigate(RENDER_URL.STUDENT_HABITS)}>My habits</button>
                 <button onClick={()=>navigate(RENDER_URL.STUDENT_SUPPLEMENTS)}>Supplements</button>
-                <button onClick={()=>navigate(RENDER_URL.STUDENT_NOTIFICATIONS)}>Notifications</button>
+                <NotificationPopover profile />
                 <button onClick={()=>setThemeSettingsOpen(true)}>Theme & appearance</button>
                 <button onClick={()=>navigate(RENDER_URL.STUDENT_ONBOARD)}>Intake form</button>
                 <button disabled={logoutMutation.isPending} onClick={handleLogout}>{logoutMutation.isPending?"Logging out…":"Log out"}</button>

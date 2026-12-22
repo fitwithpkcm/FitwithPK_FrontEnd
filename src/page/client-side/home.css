@@ -102,9 +102,15 @@
 .home-health-dialog .health-cards section:last-child h2 svg {color:#9661df}
 .home-health-toggle {
   width:100%; padding:14px 18px; text-align:left; color:var(--ink); background:var(--surface);
-  border:1px solid var(--edge); border-radius:20px; box-shadow:0 4px 14px #102f3308
+  border:1px solid #399986; border-radius:20px; box-shadow:0 4px 14px #102f3308
 }
-.home-health-toggle:is(:hover,:focus-visible) {border-color:var(--accent)}
+.home-health-toggle:is(:hover,:focus-within) {border-color:var(--accent)}
+.reading-label {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:650}
+.home-weight > span:last-child {min-width:0}
+.home-weight > span:last-child > svg {display:block}
+@media(max-width:540px){
+  .home-health-toggle .home-health-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+}
 .home-health-toggle svg,.home-health-toggle .ml-auto {color:var(--accent)}
 .home-weight {display:grid;grid-template-columns:1fr 1fr 1.25fr;align-items:center;gap:6px;margin:12px 0;color:var(--sub);font-size:12px}
 .home-weight strong {display:block;color:var(--ink);font-size:clamp(16px,4vw,21px);letter-spacing:-.04em}

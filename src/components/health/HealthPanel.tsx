@@ -92,7 +92,14 @@ export function HealthPanel({ client, records, student=false }: HealthData & {st
         </button>;
       })}
     </div>}
-    {student && view==="Body" && <WeightHistory records={records} last={last} select={select}/>}
+    {student && view==="Body" && <>
+      <WeightHistory records={records} last={last} select={select}/>
+      <details className="health-box">
+        <summary>How to read your weight trend <ChevronDown className="ml-auto" size={16}/></summary>
+        <p>Starting weight comes from registration or your first weekly entry. Current weight uses your latest recorded weekly weight when available.</p>
+        <p>Each dot represents one of your last eight weekly weigh-ins, oldest to newest. The homepage compares the first and last dots. Here, selecting a dot compares that week with the first dot.</p>
+      </details>
+    </>}
     <label>Measurement source
       <select value={selected} onChange={event => select(event.target.value)}>
         {records.length > 0 && <option value="latest">Latest weekly update · {title(records[records.length - 1])}</option>}
@@ -186,12 +193,14 @@ function HealthSnapshot({ client, records, last, view }: HealthData & { last?: I
         <option value="">Choose activity</option>
         {Object.entries(ACTIVITY_LEVELS).map(([key, item]) => <option key={key} value={key}>{item.label} · ×{item.multiplier}</option>)}
       </select></label>
-      <p>Mifflin–St Jeor resting estimate × activity factor gives TDEE. Use these estimates for reference only.</p>
+      <p><b>BMR (basal metabolic rate)</b> estimates the calories your body uses at rest for functions such as breathing. It excludes exercise and everyday movement.</p>
+      <p><b>TDEE (total daily energy expenditure)</b> estimates your daily calorie use including activity. It multiplies the Mifflin–St Jeor resting estimate by your selected activity factor.</p>
     </section>}
 
     {(!view || view==="Body") && <div className="health-cards">
       <section className="health-box">
         <h2><Scale size={18}/> Body mass index</h2>
+        {view && <p>BMI compares weight with height. The marker shows your BMI. The green band runs from 18.5 to just under 25 for adults aged 20 and over.</p>}
         <strong>{bmi?.toFixed(1) ?? "—"}</strong> kg/m²
         {bmi !== null ? <>
           <MetricScale value={bmi}/>
@@ -204,6 +213,7 @@ function HealthSnapshot({ client, records, last, view }: HealthData & { last?: I
       </section>
       <section className="health-box">
         <h2><Ruler size={18}/> Waist ratios</h2>
+        {view && <p>Divide waist circumference by hip circumference to get the waist-to-hip ratio. The marker shows your reading. The red band indicates elevated risk.</p>}
         <div className="health-pair">
           <div><span>Waist / hip</span><strong>{screening.display}</strong></div>
           <div><span>Waist / height</span><strong>{whtr?.toFixed(2) ?? "—"}</strong></div>
@@ -285,7 +295,11 @@ function WeightTrend({ weights }: { weights: number[] }) {
 export function HomeHealthPanel({ client, records }: HealthData) {
   const latest = records.at(-1);
   const { initial: v } = initialMeasurements(client, latest);
-  const weights = records.map(r => Number(r.Weight)).filter(w => Number.isFinite(w) && w > 0);
+  const entries = records.filter(r=>Number.isFinite(Number(r.Weight)) && Number(r.Weight)>0);
+  const weights = entries.map(r=>Number(r.Weight));
+  const trend = weights.slice(-8);
+  const dates = entries.slice(-8).map(r=>moment(r.DateRange,"DD-MM-YYYY").format("D MMM"));
+  const change = trend.length > 1 ? Number((trend[trend.length-1]-trend[0]).toFixed(2)) : null;
   const start = Number(client.OnBoardUserAttributes?.weight) || weights[0];
   const current = weights.at(-1) ?? start;
   const { bmi, category, bmr, whr } = bodyMetrics(Number(v.age), v.sex, current, Number(v.height), Number(v.waist), Number(v.hip));
@@ -301,16 +315,22 @@ export function HomeHealthPanel({ client, records }: HealthData) {
         <span className="home-weight">
           <span>Starting<strong>{start ? start + " kg" : "—"}</strong></span>
           <span>Current<strong>{current ? current + " kg" : "—"}</strong></span>
-          <span><WeightTrend weights={weights.slice(-8)}/></span>
+          <span>
+            <span className="reading-label">{change===null ? "Trend" : change===0 ? "No change" : (change>0?"+":"")+change+" kg"}
+            </span>
+            <WeightTrend weights={trend}/>
+            {change!==null && <span className="flex justify-between text-[10px]"><span>{dates[0]}</span><span>{dates.at(-1)}</span></span>}
+          </span>
         </span>
         <span className="home-health-stats">
           {[["BMI", bmi?.toFixed(1) ?? "—",category || "kg/m²"], ["Waist to hip", screening.display, screening.status],
             ["BMR", fmt(bmr),"kcal/day"], ["TDEE", fmt(tdee),"kcal/day"]].map(([label, value, unit]) =>
             <span key={label} data-metric={label} data-category={label === "BMI" ? category : label === "Waist to hip" ? screening.status : undefined}>
-              <span>{label}</span>
+              <span className="reading-label">{label}</span>
               <strong>{value}</strong>
-              {label === "BMI" && bmi !== null && <MetricScale value={bmi}/>}
-              {label === "Waist to hip" && whr !== null && <MetricScale value={whr} screening={screening}/>}
+              {label === "BMI" && bmi !== null && <><MetricScale value={bmi}/><small className="block">18.5 – &lt;25</small></>}
+              {label === "Waist to hip" && whr !== null && <><MetricScale value={whr} screening={screening}/>
+                {screening.threshold && <small className="block">Limit {screening.threshold.toFixed(2)}</small>}</>}
               <small>{unit}</small>
             </span>)}
         </span>

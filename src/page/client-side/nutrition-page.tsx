@@ -34,6 +34,8 @@ export default function NutritionPage() {
   const [quantity,setQuantity] = useState("100");
   const [goal,setGoal] = useState<typeof goals[number][0]>("maintenance");
   const [search,setSearch] = useState("");
+  const [highlight,setHighlight] = useState(-1);
+  const field = React.useRef<HTMLInputElement>(null);
   const [picker,setPicker] = useState(false);
   const [request,setRequest] = useState<Record<string,unknown>>();
   const [compare,setCompare] = useState<Match>();
@@ -62,7 +64,17 @@ export default function NutritionPage() {
   const data = request ? result.data : undefined;
   const original = data?.original;
   const foods = catalog.data?.[category] ?? [];
-  const matches = foods.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const matches = food ? foods : foods.filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const choose = (item:Food) => {
+    setFood(item);
+    setSearch(item.name);
+    setPicker(false);
+    field.current?.blur();
+    clear();
+  };
+  useEffect(() => {
+    if (picker && highlight >= 0) document.getElementById("food-option-"+highlight)?.scrollIntoView({block:"nearest"});
+  }, [picker,highlight]);
   useEffect(() => {
     if (data) document.getElementById("ns-results")?.scrollIntoView({block:"start"});
   },[data]);
@@ -74,7 +86,7 @@ export default function NutritionPage() {
         <p>Find a portion that fits your meal.</p>
         <div className="ns-tabs">{categories.map(([key,Icon]) =>
           <button key={key} aria-pressed={category===key} onClick={()=>{
-            if (category!==key) {setCategory(key);setFood(undefined);clear();}
+            if (category!==key) {setCategory(key);setSearch("");setPicker(false);setFood(undefined);clear();}
           }}><Icon size={17}/>{key}</button>)}</div>
       </div></header>
       <div className="ns-wrap ns-content">
@@ -86,9 +98,43 @@ export default function NutritionPage() {
         }}>
           <h2>What are you replacing?</h2>
           {catalog.isError ? <button type="button" className="ns-field" onClick={()=>catalog.refetch()}>Food catalog unavailable · Retry</button> :
-          <button className="ns-field" type="button" disabled={catalog.isLoading} onClick={()=>{setSearch("");setPicker(true);}}>
-            <Search size={18}/><span>{catalog.isLoading ? "Loading foods…" : food?.name || "Search " + category.toLowerCase() + " foods"}</span><ChevronDown size={16}/>
-          </button>}
+          <div className="ns-autocomplete">
+            <label className="ns-field">
+              <Search size={18}/>
+              <input ref={field} role="combobox" aria-label="Search foods" autoComplete="off"
+                aria-expanded={picker} aria-autocomplete="list" aria-controls={picker ? "food-options" : undefined}
+                aria-activedescendant={picker && matches[highlight] ? "food-option-"+highlight : undefined}
+                disabled={catalog.isLoading} value={search}
+                placeholder={catalog.isLoading ? "Loading foods…" : "Search " + category.toLowerCase() + " foods"}
+                onFocus={e=>{setPicker(true);setHighlight(-1);if(food)e.target.select();}}
+                onClick={()=>setPicker(true)} onBlur={()=>setPicker(false)}
+                onChange={e=>{setSearch(e.target.value);setFood(undefined);setPicker(true);setHighlight(-1);clear();}}
+                onKeyDown={e=>{
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key==="Escape") {setPicker(false);return;}
+                  if (e.key==="ArrowDown" || e.key==="ArrowUp") {
+                    e.preventDefault();
+                    setPicker(true);
+                    if (matches.length) setHighlight(e.key==="ArrowDown" ? (highlight+1)%matches.length :
+                      highlight<=0 ? matches.length-1 : highlight-1);
+                  }
+                  if (picker && e.key==="Enter" && (!food || highlight>=0)) {
+                    e.preventDefault();
+                    const item = matches[Math.max(0,highlight)];
+                    if (item) choose(item);
+                  }
+                }}/>
+              <ChevronDown size={16}/>
+            </label>
+            {picker && <div className="ns-list" role="listbox" aria-label={category+" foods per 100 g"} id="food-options">
+              {!matches.length && <p role="status">No foods found. Try another name or category.</p>}
+              {matches.map((item,index)=><button type="button" role="option" tabIndex={-1}
+                id={"food-option-"+index} aria-selected={highlight===index} key={item.id ?? item.name}
+                onMouseDown={e=>e.preventDefault()} onClick={()=>choose(item)}>
+                <FoodImage food={item}/><span>{item.name}<small>{fmt(item.calories)} kcal · {fmt(item[category==="Protein"?"protein":category==="Fat"?"fat":"carbs"])} g {category==="Fruit"?"carbs":category.toLowerCase()}</small></span><ChevronRight size={16}/>
+              </button>)}
+            </div>}
+          </div>}
           <div className="ns-portion">
             <label>Portion <input aria-label="Portion in grams" type="number" step="any" min="1" max="1000" inputMode="decimal" required value={quantity}
               onChange={e=>{setQuantity(e.target.value);clear();}}/> g</label>
@@ -126,14 +172,7 @@ export default function NutritionPage() {
       </div>
     </main>
     <MobileNav/>
-    <Dialog open={picker} onOpenChange={setPicker}><DialogContent className="ns ns-dialog">
-      <DialogTitle>Choose a food</DialogTitle><DialogDescription>{category} · Values per 100 g</DialogDescription>
-      <input className="ns-field" aria-label="Search foods" placeholder="Search foods" value={search} onChange={e=>setSearch(e.target.value)}/>
-      <div className="ns-list">{!matches.length && <p>No foods found. Try another name or category.</p>}
-        {matches.map(item=><button key={item.id ?? item.name} onClick={()=>{setFood(item);setPicker(false);clear();}}>
-          <FoodImage food={item}/><span>{item.name}<small>{fmt(item.calories)} kcal · {fmt(item[category==="Protein"?"protein":category==="Fat"?"fat":"carbs"])} g {category==="Fruit"?"carbs":category.toLowerCase()}</small></span><ChevronRight size={16}/>
-        </button>)}</div>
-    </DialogContent></Dialog>
+
     <Dialog open={!!compare} onOpenChange={open=>{if(!open)setCompare(undefined);}}>
       {original && compare && <DialogContent className="ns ns-dialog">
         <DialogTitle>Serving comparison</DialogTitle>

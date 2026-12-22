@@ -6,7 +6,7 @@ import { dashboardTargets, previousWeight } from "../../lib/dashboard";
 
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { ArrowUpRight, Sun, Moon, Dumbbell, Flame, X, CreditCard, Pill, Check, Clock, Pencil, Bell, MessageCircle, Send, Loader2, RefreshCw, ChevronLeft, UtensilsCrossed, Scale, Play } from "lucide-react";
+import { ArrowUpRight, Sun, Moon, Dumbbell, Flame, X, CreditCard, Pill, Check, Clock, Pencil, MessageCircle, Send, Loader2, RefreshCw, ChevronLeft, UtensilsCrossed, Scale, Play } from "lucide-react";
 import { AreaChart, Area, YAxis, ResponsiveContainer } from "recharts";
 import { formatDate, calculatePercentage } from "../../lib/utils";
 import { Link, useLocation } from "wouter";
@@ -36,7 +36,7 @@ import { IdDietPlan } from "../../interface/IDietPlan";
 import { IUser } from "@/interface/models/User";
 import { getLoggedUserDetails } from "@/services/ProfileService";
 import { useFcmNotification } from "@/hooks/use-fcm-notification";
-import { useNotifications } from "@/hooks/use-notifications";
+import { NotificationPopover } from "./notifications-page";
 import { getMySupplements, getMySupplementLogs, logSupplement, updateSupplementReminderTime } from "@/services/SupplementService";
 import { ISupplement, ISupplementLog, SUPPLEMENT_TIMINGS, TIMING_ICONS } from "@/interface/ISupplement";
 import { IMealQuery, getMyMealQueries, askMealQuery, notifyCoachQuery } from "../../services/MealQueryService";
@@ -72,7 +72,6 @@ export default function HomePage() {
 
   // Register Web Push subscription so coach can send reminders to this client
   const { status: pushStatus, requestPermission: enablePush } = useFcmNotification();
-  const { unreadCount } = useNotifications();
 
   if (user?.info.EmailID == "devumani10@gmail.com" || user?.info.EmailID == "devumani3@gmail.com") {
     alert("Odikko Nee");
@@ -633,9 +632,7 @@ export default function HomePage() {
             <button aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>}
             </button>
-            <Link aria-label="Notifications" href={RENDER_URL.STUDENT_NOTIFICATIONS}>
-              <Bell size={18}/>{unreadCount > 0 && <span>{unreadCount}</span>}
-            </Link>
+            <NotificationPopover />
             <Link aria-label="Edit profile" href={RENDER_URL.STUDENT_ONBOARD}>
               {user?.info?.FirstName?.[0]}{user?.info?.LastName?.[0]}
             </Link>

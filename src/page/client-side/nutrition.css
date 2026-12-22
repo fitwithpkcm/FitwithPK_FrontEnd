@@ -39,7 +39,12 @@
 .ns-overview strong {font-size:15px;font-weight:650}
 .ns-dialog.ns {width:min(94vw,480px);max-height:88dvh;overflow-y:auto;gap:10px}
 .ns-dialog .ns-field {margin:0}
-.ns-list {max-height:50dvh;overflow-y:auto;overscroll-behavior:contain}
+.ns-autocomplete {position:relative}
+.ns-autocomplete .ns-field:focus-within {border-color:var(--green);box-shadow:0 0 0 2px var(--mint)}
+.ns-autocomplete .ns-field input {flex:1;min-width:0;background:transparent;color:inherit;font-size:16px;outline:none}
+.ns-list {position:absolute;inset:calc(100% + 5px) 0 auto;z-index:15;max-height:min(36dvh,310px);overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border:1px solid var(--edge);border-radius:14px;box-shadow:0 12px 30px #10232826}
+.ns-list p {padding:14px;font-size:14px}
+.ns-list button[aria-selected=true] {background:var(--mint);color:var(--green)}
 .ns-list button {width:100%;text-align:left;padding:10px 5px;border-bottom:1px solid var(--edge);font-size:14px}
 .ns-list button:hover,.ns-more {background:var(--mint);color:var(--green)}
 .ns-image {display:grid;place-items:center;overflow:hidden;background:var(--mint);color:var(--green);width:40px;height:40px;border-radius:12px;flex:none}

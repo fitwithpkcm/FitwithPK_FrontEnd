@@ -5,7 +5,7 @@ import "./coach-home.css";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
 import { useAuth } from "../../hooks/use-auth";
 import { useFcmNotification } from "../../hooks/use-fcm-notification";
-import { useNotifications } from "../../hooks/use-notifications";
+import { NotificationPopover } from "../client-side/notifications-page";
 import { RENDER_URL } from "../../common/Urls";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
 import { MessengerPanel } from "./admin-notifications-page";
@@ -43,7 +43,6 @@ export default function AdminDashboard() {
   const currentDate = new Date();
   const { user } = useAuth();
   const { status: pushStatus, requestPermission: enablePush } = useFcmNotification();
-  const { unreadCount: unreadNotifCount } = useNotifications();
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
   const [messengerOpen, setMessengerOpen] = useState(false);
 
@@ -149,10 +148,7 @@ export default function AdminDashboard() {
         <div className="coach-wrap coach-brand">
           <Dumbbell size={23}/> FitwithPK
           <span>{isSuperAdmin?.IsSuperAdmin === 1 ? "Admin" : "Coach"}</span>
-          <Link href={RENDER_URL.ADMIN_ALERTS} aria-label={`Notifications, ${unreadNotifCount} unread`}>
-            <Bell size={20}/>
-            {unreadNotifCount > 0 && <b>{unreadNotifCount > 99 ? "99+" : unreadNotifCount}</b>}
-          </Link>
+          <NotificationPopover coach />
         </div>
       </header>
       <main className="coach-wrap">

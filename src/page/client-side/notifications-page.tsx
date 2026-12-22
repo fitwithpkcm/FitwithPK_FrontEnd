@@ -1,6 +1,7 @@
 import { deviceSilentMode } from "../../lib/notif-idb";
 import React from "react";
-import { Bell, Trash2 } from "lucide-react";
+import { Bell, Trash2, X } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useLocation } from "wouter";
 import { MobileNav } from "../../components/layout/mobile-nav";
 import { useNotifications, AppNotification } from "../../hooks/use-notifications";
@@ -26,9 +27,9 @@ function NotifRow({ n, onTap }: { n: AppNotification; onTap: (url: string) => vo
     .toUpperCase() || "FK";
 
   return (
-    <div
+    <button type="button" disabled={!n.url}
       onClick={() => n.url && onTap(n.url)}
-      className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer active:opacity-70 ${isNew(n) ? "bg-teal-50 dark:bg-teal-950/20" : "bg-white dark:bg-gray-900"}`}
+      className={`flex w-full text-left items-start gap-3 px-4 py-3.5 [overflow-wrap:anywhere] hover:brightness-95 active:opacity-70 ${isNew(n) ? "bg-teal-50 dark:bg-teal-950/20" : "bg-white dark:bg-gray-900"}`}
     >
       {/* Avatar / icon */}
       <div className="relative flex-shrink-0">
@@ -51,21 +52,52 @@ function NotifRow({ n, onTap }: { n: AppNotification; onTap: (url: string) => vo
           {timeAgo(n.receivedAt)}
         </p>
       </div>
-    </div>
+    </button>
   );
 }
 
-// ── Notifications Panel — reusable list UI ─────────────────────────
+export function NotificationPopover({ profile=false, coach=false }: { profile?:boolean; coach?:boolean }) {
+  const [open,setOpen] = React.useState(false);
+  const [,navigate] = useLocation();
+  const inbox = useNotifications();
+  const count = inbox.unreadCount;
+  const title = coach ? "Alerts" : "Notifications";
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild>
+      <button type="button" aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
+        className={coach ? "relative ml-auto grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20" : undefined}>
+        {profile ? "Notifications" : <>
+          <Bell size={coach ? 20 : 18}/>
+          {count > 0 && (coach ? <b>{count>99?"99+":count}</b> : <span>{count>99?"99+":count}</span>)}
+        </>}
+      </button>
+    </PopoverTrigger>
+    <PopoverContent align="end" sideOffset={10} collisionPadding={10} aria-label={title}
+      className="w-[min(390px,calc(100vw-36px))] overflow-hidden rounded-2xl p-0 shadow-2xl"
+      style={{height:inbox.notifications.length ? "min(540px, 76dvh, var(--radix-popover-content-available-height))" : "min(340px, var(--radix-popover-content-available-height))"}}>
+      <Inbox inbox={inbox} title={title} close={()=>setOpen(false)}
+        onNavigate={url=>{ setOpen(false); navigate(url); }}/>
+    </PopoverContent>
+  </Popover>;
+}
+
+type PanelProps = { title?: string; onNavigate?: (url:string)=>void };
+export function NotificationsPanel(props:PanelProps) {
+  const inbox = useNotifications();
+  return <Inbox {...props} inbox={inbox}/>;
+}
 // Used both by the standalone route below (NotificationsPage) and embedded
 // directly inside a floating dialog (e.g. the admin dashboard's bell icon),
 // so it doesn't assume it owns the whole viewport/route.
-export function NotificationsPanel({ onNavigate, title = "Notifications" }: { title?: string; onNavigate?: (url: string) => void }) {
-  const { notifications, markAllRead, clearAll } = useNotifications();
+function Inbox({ onNavigate, title = "Notifications", inbox, close }: PanelProps & {
+  inbox:ReturnType<typeof useNotifications>; close?:()=>void;
+}) {
+  const { notifications, markAllRead, clearAll } = inbox;
   const [, navigate] = useLocation();
   const handleTap = onNavigate ?? navigate;
 
   // Mark all read when panel mounts
-  React.useEffect(() => { markAllRead(); }, []);
+  React.useEffect(() => { markAllRead(); }, [markAllRead]);
 
   const [silent, setSilent] = React.useState<boolean>();
   const [failed, setFailed] = React.useState(false);
@@ -81,7 +113,13 @@ export function NotificationsPanel({ onNavigate, title = "Notifications" }: { ti
       {/* Header */}
       <header className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 px-4 flex-shrink-0">
         <div className="flex items-center justify-between py-4">
-          <div><p className="studio-label">FitwithPK</p><h1>{title} ({notifications.length})</h1></div>
+          <div className="flex items-center gap-2">
+            {close ? <h2 className="font-bold text-lg">{title}</h2> :
+              <div><p className="studio-label">FitwithPK</p><h1>{title} ({notifications.length})</h1></div>}
+            {close && <span className="text-xs text-[#c1fa63]">{notifications.length}</span>}
+          </div>
+          {close && <button type="button" aria-label="Close notifications" onClick={close}
+            className="order-last grid size-9 place-items-center rounded-full bg-white/10 hover:bg-white/20"><X size={18}/></button>}
           {notifications.length > 0 && (
             <button
               onClick={clearAll}
@@ -105,9 +143,9 @@ export function NotificationsPanel({ onNavigate, title = "Notifications" }: { ti
         {failed && <p role="alert">Couldn’t access notification settings.</p>}
       </header>
 
-      <div className="studio-body flex-1 overflow-y-auto">
+      <div className={close ? "min-h-0 flex-1 overflow-y-auto overscroll-contain" : "studio-body flex-1 overflow-y-auto"}>
         {notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center pt-24 gap-4 text-gray-300 dark:text-gray-600">
+          <div className="flex min-h-full flex-col items-center justify-center py-6 gap-4 text-teal-600 dark:text-teal-300">
             <div className="w-20 h-20 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
               <Bell size={36} />
             </div>
