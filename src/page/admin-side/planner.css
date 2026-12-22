@@ -396,7 +396,8 @@
   .meal-heading,.meal-entry {padding:14px}
   .meal-line {grid-template-columns:minmax(0,1fr) auto;gap:12px}
   .meal-edit {grid-column:2;grid-row:1}
-  .meal-values {grid-column:1/-1;background:#f4f8f7;border-radius:12px;padding:9px 0}
+  .meal-line .food-macros,.meal-line .meal-missing {grid-column:1/-1}
+  .meal-line .meal-values {background:#f4f8f7;border-radius:12px;padding:9px 0}
   .meal-swap-action {padding-top:10px}
   .meal-buttons .meal-custom span {display:none}
   .meal-heading,.meal-buttons {gap:6px}

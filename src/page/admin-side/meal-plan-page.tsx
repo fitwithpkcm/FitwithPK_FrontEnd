@@ -1,4 +1,4 @@
-import { FoodIcon, FoodNutrition } from "../../components/checkins/FoodDisplay";
+import { FoodIcon, FoodNutrition, FoodMacroProvider } from "../../components/checkins/FoodDisplay";
 import { fitMealPlan, hasCalories, hasMacros } from "../../lib/fitMealPlan";
 import { ClientBack } from "./ClientBack";
 import { ClientDirectory, PlannerClient } from "./PlannerClient";
@@ -1060,6 +1060,10 @@ function planSnapshot(p: IMealPlan): string {
 // ─────────────────────────────────────────────────────────────────
 
 export default function AdminMealPlanPage() {
+  return <FoodMacroProvider><AdminMealPlanPageContent/></FoodMacroProvider>;
+}
+
+function AdminMealPlanPageContent() {
   const { user } = useAuth();
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(window.history.state?.usr?.plannerDate ?? todayStr());

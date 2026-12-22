@@ -24,3 +24,30 @@
   .food-glyph svg {width:18px}
   .meal-food>div:first-child {flex-wrap:wrap}
 }
+
+/* Shared meal-time palette and food details */
+[data-meal="Breakfast"] {--meal-tint:#fff5e3;--meal-ink:#884808}
+[data-meal="Lunch"] {--meal-tint:#e5f7ed;--meal-ink:#096044}
+[data-meal="Snack"] {--meal-tint:#fff0f2;--meal-ink:#9f3655}
+[data-meal="Dinner"] {--meal-tint:#eeedff;--meal-ink:#504598}
+.meal-panel>.meal-heading,.meal-block[data-meal]>.meal-toggle {
+  background:var(--meal-tint);color:var(--meal-ink);border-radius:17px 17px 0 0
+}
+.meal-panel>.meal-heading:only-child,.meal-block[data-meal]>.meal-toggle:only-child {border-radius:17px}
+.meal-heading .meal-symbol,.meal-toggle .meal-icon {background:#ffffffbd;color:var(--meal-ink)}
+.meal-toggle .meal-name small,.meal-toggle .meal-pct {color:#465f66}
+.meal-toggle .meal-count {background:#ffffffbf;color:var(--meal-ink)}
+.food-macros {min-width:0}
+.food-macros .macro-toggle {
+  display:inline-flex;align-items:center;gap:5px;padding:5px 0;
+  font-size:12px;font-weight:650;color:#08695b;min-height:32px
+}
+.food-macros .macro-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.food-macros .macro-toggle:hover {text-decoration:underline}
+.meal-line .food-macros {text-align:right}
+.meal-line .food-macros .meal-values {margin-top:4px}
+.meal-food .food-macros .meal-values {margin-top:2px}
+.dark .meal-food .macro-toggle {color:#94e7cf}
+@container(max-width:620px){
+  .meal-line .food-macros {text-align:left;margin-top:-8px}
+}

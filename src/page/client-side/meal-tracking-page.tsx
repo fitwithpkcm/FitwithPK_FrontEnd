@@ -1,4 +1,4 @@
-import { FoodIcon, FoodNutrition } from "../../components/checkins/FoodDisplay";
+import { FoodIcon, FoodNutrition, FoodMacroProvider } from "../../components/checkins/FoodDisplay";
 import { usePendingLogs } from "../../hooks/use-pending-logs";
 import { mergeEntries, requireSaved } from "../../lib/tracking";
 "use client";
@@ -252,7 +252,7 @@ function MealSection({
   if (totalCount === 0) return null;
 
   return (
-    <div ref={sectionRef} className="meal-block">
+    <div ref={sectionRef} data-meal={mealType} className="meal-block">
       <button className="meal-toggle" aria-expanded={!collapsed} onClick={() => setCollapsed(c => !c)}>
         <MealLabel type={mealType} count={completedCount} total={totalCount} collapsed={collapsed}
           calories={items.reduce((sum,item)=>sum+Number(item.CaloriesPer100g || 0)*Number(item.PlannedQty || 0)/100,0)} />
@@ -377,6 +377,10 @@ function ExtraFoodSection({ logs, readOnly, onAddClick, onEditClick, onDeleteCli
 // ── Main Page ─────────────────────────────────────────────────────
 
 export default function MealTrackingPage() {
+  return <FoodMacroProvider><MealTrackingPageContent/></FoodMacroProvider>;
+}
+
+function MealTrackingPageContent() {
   const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState(moment().format("DD-MM-YYYY"));
   const [calendarOpen, setCalendarOpen] = useState(false);

@@ -1,5 +1,5 @@
 import React from "react";
-import { Apple, Banana, Bean, Beef, Carrot, Cherry, Coffee, CookingPot, Croissant, Drumstick, Droplet, Egg, Fish, GlassWater, Grape, Leaf, Milk, Nut, Salad, Sandwich, Soup, Wheat } from "lucide-react";
+import { ChevronDown, Apple, Banana, Bean, Beef, Carrot, Cherry, Coffee, CookingPot, Croissant, Drumstick, Droplet, Egg, Fish, GlassWater, Grape, Leaf, Milk, Nut, Salad, Sandwich, Soup, Wheat } from "lucide-react";
 import type { IMealFoodItem } from "../../interface/IMealPlan";
 import "./food-display.css";
 
@@ -35,7 +35,17 @@ export function FoodIcon({name,category}:{name:string;category?:string}) {
   return <span aria-hidden="true" className="food-glyph" data-tone={result?.[2]??"green"}><Icon size={20} strokeWidth={1.8}/></span>;
 }
 
+const MacroVisibility = React.createContext<{expanded:boolean; toggle:()=>void} | null>(null);
+
+export function FoodMacroProvider({children}:{children:React.ReactNode}) {
+  const [expanded,setExpanded] = React.useState(false);
+  return <MacroVisibility.Provider value={{expanded,toggle:()=>setExpanded(value=>!value)}}>
+    {children}
+  </MacroVisibility.Provider>;
+}
+
 export function FoodNutrition({food}:{food:IMealFoodItem}) {
+  const visibility = React.useContext(MacroVisibility);
   const values = [
     ["Calories",food.CaloriesPer100g,"kcal"],
     ["Protein",food.ProteinPer100g,"g"],
@@ -43,6 +53,12 @@ export function FoodNutrition({food}:{food:IMealFoodItem}) {
     ["Fat",food.FatPer100g,"g"],
   ] as const;
   if(!values.some(([,n])=>n!=null)) return <span className="meal-missing">Nutrition unavailable</span>;
-  return <dl className="meal-values">{values.map(([label,n,unit])=>
-    <div key={label}><dt>{label}</dt><dd>{n==null?"—":<>{Math.round(n*food.PlannedQty/100)}<small>{unit}</small></>}</dd></div>)}</dl>;
+  return <div className="food-macros">
+    {visibility && <button type="button" className="macro-toggle" aria-expanded={visibility.expanded}
+      aria-label={(visibility.expanded?"Hide":"Show")+" macros for all foods"} onClick={visibility.toggle}>
+      {visibility.expanded?"Hide macros":"Show macros"} <ChevronDown size={15} aria-hidden="true"/>
+    </button>}
+    {(!visibility || visibility.expanded) && <dl className="meal-values">{values.map(([label,n,unit])=>
+    <div key={label}><dt>{label}</dt><dd>{n==null?"—":<>{Math.round(n*food.PlannedQty/100)}<small>{unit}</small></>}</dd></div>)}</dl>}
+  </div>;
 }
