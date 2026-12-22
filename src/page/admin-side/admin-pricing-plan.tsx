@@ -28,14 +28,24 @@ export default function PricingPlanManagementScreen() {
 
     useEffect(() => { setBaseUrl(BASE_URL); }, []);
 
-    // All clients for this coach
+    const [requestedId] = useState<number | undefined>(() => window.history.state?.usr?.selectedUserID);
+    const opened = React.useRef(false);
+    // Keep an assigned student's renewal accessible even when their plan has lapsed.
     const { data: clients = [], isLoading } = useQuery<IUser[]>({
-        queryKey: ['coach-clients-plans'],
+        queryKey: ['coach-clients-plans', requestedId],
         queryFn: async () => {
             const res = await getUserListForACoach({});
-            return (res.data?.data ?? []).filter((c: IUser) => c.ActiveStatus === ACCESS_STATUS.ACTIVE.NUMBER);
+            return (res.data?.data ?? []).filter((c: IUser) => c.ActiveStatus === ACCESS_STATUS.ACTIVE.NUMBER ||
+                c.IdUser === requestedId);
         },
     });
+
+    useEffect(() => {
+        if (opened.current || !requestedId || !clients.length) return;
+        const client = clients.find(c => c.IdUser === requestedId);
+        opened.current = true;
+        if (client) setSelectedUser(client);
+    }, [clients, requestedId]);
 
     // Coaching history for selected user
     const { data: history = [] } = useQuery<ICoachingPlan[]>({
@@ -71,6 +81,7 @@ export default function PricingPlanManagementScreen() {
     const { mutate: save, isPending: saving } = useMutation({
         mutationFn: (data: Parameters<typeof setCoachingPlan>[0]) => setCoachingPlan(data),
         onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['coach-actions'] });
             queryClient.invalidateQueries({ queryKey: ['coach-clients-plans'] });
             queryClient.invalidateQueries({ queryKey: ['client-profile-plan', selectedUser?.IdUser] });
             queryClient.invalidateQueries({ queryKey: ['coaching-history', selectedUser?.IdUser] });

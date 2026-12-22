@@ -98,6 +98,7 @@ export function ThreadView({ client, onBack }: ThreadViewProps) {
     onSuccess: () => {
       setText("");
       queryClient.invalidateQueries({ queryKey: ["admin-thread", client.IdUser] });
+      queryClient.invalidateQueries({ queryKey: ["coach-actions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-pending-queries"] });
     },
     onError: () => toast.error("Failed to send"),

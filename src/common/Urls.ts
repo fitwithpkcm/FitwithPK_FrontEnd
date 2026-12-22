@@ -48,6 +48,7 @@ export const RENDER_URL = {
     STUDENT_HABITS: '/student-habits',
     STUDENT_NOTIFICATIONS: '/student-notifications',
     ADMIN_NOTIFICATIONS: '/admin-notifications',
+    ADMIN_ACTIONS: '/admin-actions',
     ADMIN_ALERTS: '/admin-alerts',
     VIEW_STUDENT: '/student',
     DATA_MANAGEMENT: '/data-management',

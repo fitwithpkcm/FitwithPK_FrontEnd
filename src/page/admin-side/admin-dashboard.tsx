@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ActionQueue } from "./action-centre";
 import { Link } from "wouter";
 import "./coach-home.css";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
@@ -177,6 +178,7 @@ export default function AdminDashboard() {
           </button>
         </section>
 
+        <ActionQueue compact />
         {pushStatus !== "granted" && pushStatus !== "unsupported" && !pushBannerDismissed && (
           <aside>
             <Bell size={17}/>
