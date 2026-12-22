@@ -21,8 +21,7 @@ export function HomeHealth({ userId, profile, profileLoading, retryProfile }: {
     select: chronologicalMeasurements,
   });
   const ownProfile = profile && Number(profile.IdUser) === Number(userId);
-  return <section aria-labelledby="my-health-title" className="home-health">
-    <div className="pk-section"><h2 id="my-health-title">My health</h2></div>
+  return <section aria-label="My health" className="home-health">
     {weekly.isLoading || profileLoading ? <p>Loading measurements…</p> :
       !ownProfile || !weekly.data || weekly.isError ?
         <button className="rounded-xl border p-3" onClick={() => { retryProfile(); weekly.refetch(); }}>

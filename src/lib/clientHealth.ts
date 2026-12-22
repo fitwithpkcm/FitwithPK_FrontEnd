@@ -1,3 +1,14 @@
+export function waistHipStatus(ratio: number | null, sex: string) {
+  const threshold = sex === "male" ? 0.90 : sex === "female" ? 0.85 : null;
+  const status = ratio === null ? "Unavailable" : threshold === null ? "Unclassified"
+    : ratio > threshold ? "Elevated risk" : ratio === threshold ? "At threshold" : "Below threshold";
+  // Avoid displaying an elevated value as equal to the cutoff after rounding.
+  const display = ratio === null ? "—" : threshold !== null && ratio !== threshold &&
+    Number(ratio.toFixed(2)) === threshold
+    ? (ratio > threshold ? ">" : "<") + threshold.toFixed(2) : ratio.toFixed(2);
+  return { threshold, status, display };
+}
+
 export const healthSources = {
   energy: "https://pubmed.ncbi.nlm.nih.gov/2305711/",
   bmi: "https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html",

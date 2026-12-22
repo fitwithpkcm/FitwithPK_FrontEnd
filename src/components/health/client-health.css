@@ -22,7 +22,10 @@
 .health-track i { display:block; height:100%; background:#1cb097; border-radius:inherit }
 .health-energy .health-track { background:#c1fa63 }
 .health-energy .health-track i { background:#48c9b2 }
-.health-scale { background:linear-gradient(to right,#83b8e3 28.33%,#34bb96 28.33% 50%,#eac165 50% 66.67%,#e79077 66.67%) }
+.health-scale { display:block; background:linear-gradient(to right,#83b8e3 28.33%,#34bb96 28.33% 50%,#eac165 50% 66.67%,#e79077 66.67%) }
+.home-health-stats .health-scale {height:6px;margin:7px 8px 6px}
+.health-scale.ratio-scale {background:#94a3b8}
+.home-health-stats .health-scale i {top:-3px;height:12px;width:7px;border-width:1.5px}
 .health-scale i { position:absolute; top:-5px; width:8px; height:19px; border:2px solid white; background:#123437; border-radius:8px; transform:translateX(-50%); box-shadow:0 1px 5px #0004 }
 .health-result { display:flex; align-items:center; gap:16px; border-radius:14px; background:var(--soft); margin-top:16px; padding:14px; font-size:13px }
 .health-result button { border-radius:12px; background:#086354; color:white; padding:12px 18px; font-weight:600; width:100% }

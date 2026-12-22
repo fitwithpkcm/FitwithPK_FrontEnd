@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { Activity, ChevronDown, Flame, HeartPulse, Ruler, SlidersHorizontal, Scale } from "lucide-react";
+import { Activity, ChevronDown, ChevronRight, Flame, HeartPulse, Ruler, SlidersHorizontal, Scale } from "lucide-react";
+import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "../ui/dialog";
 import moment from "moment";
 import type { IUser } from "../../interface/models/User";
 import type { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 import "./client-health.css";
 import { ACTIVITY_LEVELS, tdeeFromBmr } from "../../lib/nutrition";
 import { ageFromDob } from "../../lib/utils";
-import { bodyMetrics, healthSources, tenYearRisk } from "../../lib/clientHealth";
+import { bodyMetrics, healthSources, tenYearRisk, waistHipStatus } from "../../lib/clientHealth";
 
 const questions = {
   prior: "Known cardiovascular disease?",
@@ -20,11 +21,78 @@ const fmt = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US")
 
 interface HealthData { client: Partial<IUser>; records: IBodyMeasurement[] }
 
-export function HealthPanel({ client, records }: HealthData) {
-  const [selected, select] = useState("latest");
+function MetricScale({ value, screening }: { value: number; screening?: ReturnType<typeof waistHipStatus> }) {
+  const ratio = !!screening;
+  const min = ratio ? Math.min(0.6, Math.floor(value * 10) / 10) : 10;
+  const max = ratio ? Math.max(1.2, Math.ceil(value * 10) / 10) : 40;
+  const position = Math.min(100, Math.max(0, (value - min) / (max - min) * 100));
+  const split = screening?.threshold ? (screening.threshold - min) / (max - min) * 100 + "%" : null;
+  const label = screening ? `Waist-to-hip ratio ${screening.display}, ${screening.status}` +
+    (screening.threshold ? ", threshold " + screening.threshold.toFixed(2) : "")
+    : `Current BMI ${value.toFixed(1)} on a scale from 10 to 40+`;
+  return <span className={ratio ? "health-scale ratio-scale" : "health-scale"} role="img" aria-label={label} title={label}
+    style={split ? {background: `linear-gradient(to right,#23b785 ${split},#f06478 ${split})`} : undefined}>
+    <i style={{ left: position + "%" }}/>
+  </span>;
+}
+
+type View = "Body" | "Energy" | "Heart";
+function WeightHistory({ records, last, select }: Pick<HealthData,"records"> & {
+  last?: IBodyMeasurement; select: (date:string)=>void;
+}) {
+  const history = records.filter(r=>Number(r.Weight)>0 && Number.isFinite(Number(r.Weight))).slice(-8);
+  if (!history.length) return <div className="health-box">Your weight trend will appear after your first weekly weigh-in.</div>;
+  const weights = history.map(r=>Number(r.Weight));
+  const min = Math.min(...weights), max = Math.max(...weights);
+  const points = weights.map((weight,i)=>({
+    x:100*(i+.5)/weights.length,
+    y:50-72*(weight-(min+max)/2)/Math.max(max-min,1)
+  }));
+  const line = points.map(p=>p.x+","+p.y).join(" ");
+  const index = history.findIndex(r=>r.DateRange===last?.DateRange);
+  const active = index<0 ? history.length-1 : index;
+  const delta = Number((weights[active]-weights[0]).toFixed(2));
+  const date = (i:number)=>moment(history[i].DateRange,"DD-MM-YYYY").format("D MMM YYYY");
+  return <section className="weight-story" aria-label="Weekly weight history">
+    <div className="flex items-center justify-between gap-2">
+      <span className="flex items-center gap-2"><Activity size={17}/> Weekly weight</span>
+      <span>{date(active)}</span>
+    </div>
+    <div className="flex items-baseline flex-wrap gap-2">
+      <strong>{weights[active]} <small>kg</small></strong>
+      {active>0 && <span className="weight-change">{delta>0?"+":""}{delta} kg since {date(0)}</span>}
+    </div>
+    <div className="weight-plot">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points={points[0].x+",100 "+line+" "+points[points.length-1].x+",100"} fill="#c1fa63" opacity=".09"/>
+        <polyline points={line} fill="none" stroke="#c1fa63" vectorEffect="non-scaling-stroke" strokeWidth="2.5" strokeLinejoin="round"/>
+      </svg>
+      {history.map((row,i)=><button type="button" key={row.DateRange}
+        aria-label={date(i)+", "+weights[i]+" kg"} aria-pressed={i===index}
+        onClick={()=>select(row===records.at(-1)?"latest":row.DateRange!)}>
+        <i style={{top:points[i].y+"%"}}/>
+      </button>)}
+    </div>
+    <div className="flex justify-between gap-2"><span>{date(0)}</span>{history.length>1 && <span>{date(history.length-1)}</span>}</div>
+    <div className="weight-hint">{index<0?"Showing the latest recorded weight. ":""}Tap a point to view that week’s measurements.</div>
+  </section>;
+}
+
+export function HealthPanel({ client, records, student=false }: HealthData & {student?:boolean}) {
+  const [view,setView] = useState<View>("Body");
+  const [selected, select] = useState(records.length ? "latest" : "registration");
   const last = selected === "latest" ? records.at(-1) : records.find(r => r.DateRange === selected);
   const title = (record: IBodyMeasurement) => moment(record.DateRange, "DD-MM-YYYY").format("D MMM YYYY");
   return <div className="health-stack">
+    {student && <div className="health-views" role="group" aria-label="Health sections">
+      {(["Body","Energy","Heart"] as const).map((name,i)=>{
+        const Icon = [Scale,Flame,HeartPulse][i];
+        return <button type="button" key={name} aria-pressed={view===name} onClick={()=>setView(name)}>
+          <Icon size={16}/>{name}
+        </button>;
+      })}
+    </div>}
+    {student && view==="Body" && <WeightHistory records={records} last={last} select={select}/>}
     <label>Measurement source
       <select value={selected} onChange={event => select(event.target.value)}>
         {records.length > 0 && <option value="latest">Latest weekly update · {title(records[records.length - 1])}</option>}
@@ -34,26 +102,27 @@ export function HealthPanel({ client, records }: HealthData) {
       </select>
     </label>
     <HealthSnapshot key={JSON.stringify([client.IdUser, last, client.OnBoardUserAttributes])}
-      client={client} records={records} last={last} />
+      client={client} records={records} last={last} view={student?view:undefined} />
   </div>;
 }
 
 function initialMeasurements(client: Partial<IUser>, last?: IBodyMeasurement) {
   const base = client.OnBoardUserAttributes;
   const sample = import.meta.env.DEV && import.meta.env.MODE === "local-preview" ? base?.previewRisk : undefined;
+  const weeklyPair = last && (number(last.Waist) || number(last.BodyHip));
   const fallback = last ? [
     !number(last.Weight) && number(base?.weight) && "weight",
-    !number(last.Waist) && number(base?.waist) && "waist",
-    !number(last.BodyHip) && number(base?.hip) && "hips",
+    !weeklyPair && number(base?.waist) && "waist",
+    !weeklyPair && number(base?.hip) && "hips",
   ].filter(Boolean) : [];
-  const sex = base?.gender?.toLowerCase() ?? "";
+  const sex = base?.gender?.trim().toLowerCase() ?? "";
   const activity = base?.activityLevel ?? "";
   const initial = {
     age: number(ageFromDob(base?.dob ?? client.DateOfBirth) ?? base?.age),
     height: number(base?.height || last?.Height),
     weight: number(last?.Weight) || number(base?.weight),
-    waist: number(last?.Waist) || number(base?.waist),
-    hip: number(last?.BodyHip) || number(base?.hip),
+    waist: weeklyPair ? number(last?.Waist) : number(base?.waist),
+    hip: weeklyPair ? number(last?.BodyHip) : number(base?.hip),
     sex: ["female","male"].includes(sex) ? sex : "",
     activity: Object.keys(ACTIVITY_LEVELS).includes(activity) ? activity : "",
     prior: sample?.prior ?? "", treated: sample?.treated ?? "", smoking: sample?.smoking ?? "",
@@ -62,7 +131,7 @@ function initialMeasurements(client: Partial<IUser>, last?: IBodyMeasurement) {
   return { initial, fallback, sample };
 }
 
-function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMeasurement }) {
+function HealthSnapshot({ client, records, last, view }: HealthData & { last?: IBodyMeasurement; view?:View }) {
   const { initial, fallback, sample } = initialMeasurements(client, last);
   const [values, set] = useState(initial);
   const [confirmed, confirm] = useState(false);
@@ -73,6 +142,7 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
   const age = Number(values.age);
   const { bmi, category, bmr, whr, whtr } = bodyMetrics(age, values.sex, Number(values.weight),
     Number(values.height), Number(values.waist), Number(values.hip));
+  const screening = waistHipStatus(whr, values.sex);
   const tdee = values.activity ? tdeeFromBmr(bmr, values.activity) : null;
   const risk = tenYearRisk({ ...values, age, bmi, sbp: Number(values.sbp) });
   const preview = Object.keys(initial).some(key =>
@@ -83,13 +153,14 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
   const low = Math.min(...weights), high = Math.max(...weights);
   const eligible = age >= 30 && age <= 74 && Number.isInteger(age);
   return <div className="health-stack">
-    <div className="flex items-center justify-between gap-2 text-xs">
+    {(!view || preview) && <div className="flex items-center justify-between gap-2 text-xs">
       <span>{source}{preview && " · Preview edited"}</span>
       <button className="shrink-0 font-semibold underline" onClick={() => { set(initial); confirm(false); }}>Reset preview</button>
-    </div>
+    </div>}
     {!!fallback.length && <p>Missing from this week. Using registration values for {fallback.join(", ")}.</p>}
     <details className="health-box" open={!initial.sex || !initial.weight || !initial.age || !initial.height}>
       <summary><SlidersHorizontal size={17}/> Measurement inputs <ChevronDown className="ml-auto" size={16}/></summary>
+      {view && <p>{source}</p>}
       <p>Confirm current measurements and the sex used by the equations. Changes stay on this screen only. Use adult values (20+).</p>
       <div className="health-inputs">
         {(Object.keys(inputs) as (keyof typeof inputs)[]).map(key =>
@@ -101,7 +172,7 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
       </div>
     </details>
 
-    <section className="health-energy">
+    {(!view || view==="Energy") && <section className="health-energy">
       <h2><Flame size={19}/> Daily energy estimates</h2>
       <div className="health-pair">
         <div><span>BMR · Resting</span><strong>{fmt(bmr)}</strong> kcal/day</div>
@@ -116,14 +187,14 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
         {Object.entries(ACTIVITY_LEVELS).map(([key, item]) => <option key={key} value={key}>{item.label} · ×{item.multiplier}</option>)}
       </select></label>
       <p>Mifflin–St Jeor resting estimate × activity factor gives TDEE. Use these estimates for reference only.</p>
-    </section>
+    </section>}
 
-    <div className="health-cards">
+    {(!view || view==="Body") && <div className="health-cards">
       <section className="health-box">
         <h2><Scale size={18}/> Body mass index</h2>
         <strong>{bmi?.toFixed(1) ?? "—"}</strong> kg/m²
         {bmi !== null ? <>
-          <div className="health-scale"><i style={{left: Math.min(100, Math.max(0, (bmi-10)/30*100))+"%"}}/></div>
+          <MetricScale value={bmi}/>
           <div className="relative h-4 text-xs"><span>10</span>
             {[18.5, 25, 30].map(t => <span key={t} className="absolute -translate-x-1/2" style={{left: (t-10)/30*100+"%"}}>{t}</span>)}
             <span className="float-right">40+</span>
@@ -134,15 +205,20 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
       <section className="health-box">
         <h2><Ruler size={18}/> Waist ratios</h2>
         <div className="health-pair">
-          <div><span>Waist / hip</span><strong>{whr?.toFixed(2) ?? "—"}</strong></div>
+          <div><span>Waist / hip</span><strong>{screening.display}</strong></div>
           <div><span>Waist / height</span><strong>{whtr?.toFixed(2) ?? "—"}</strong></div>
         </div>
-        {whtr && <div className="health-track"><i style={{width: Math.min(100,whtr*100)+"%"}}/></div>}
+        {whr !== null && <>
+          <MetricScale value={whr} screening={screening}/>
+          <p>Waist to hip · {screening.status}. {screening.threshold
+            ? <>Ratios above {screening.threshold.toFixed(2)} indicate elevated risk for {values.sex === "male" ? "men" : "women"}. This is a screening measure, not a diagnosis.</>
+            : "Select sex in Measurement inputs to see the threshold."}</p>
+        </>}
         <p>{whtr ? "Waist measures " + Math.round(whtr*100) + "% of height." : "Enter waist and height in cm."} {!whr && "Check waist and hip measurements."}</p>
       </section>
-    </div>
+    </div>}
 
-    <section className="health-box">
+    {(!view || view==="Heart") && <section className="health-box">
       <h2><HeartPulse size={20}/> 10-year cardiovascular risk</h2>
       {sample && <p className="rounded-xl bg-[var(--soft)] p-3 font-semibold">Local demo · The blood pressure and four answers are fictional test inputs. They stay the same when switching weeks.</p>}
       <p>Framingham BMI model for adults aged 30–74 without prior cardiovascular disease. Includes heart attack, stroke and heart failure. Accuracy varies across populations.</p>
@@ -174,9 +250,9 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
           </div>
         </>}
       <p>For discussion with a qualified clinician. Do not use this estimate for diagnosis, treatment decisions or exercise clearance.</p>
-    </section>
+    </section>}
 
-    {history.length > 1 && <section className="health-box">
+    {!view && history.length > 1 && <section className="health-box">
       <h2><Activity size={18}/> Weight history · kg</h2>
       <div className="health-bars">{history.map((row,i) => <div key={row.DateRange}>
         <b>{weights[i]}</b><i style={{height: 12 + 54*(weights[i]-low)/(high-low || 1)}}/>
@@ -191,37 +267,64 @@ function HealthSnapshot({ client, records, last }: HealthData & { last?: IBodyMe
   </div>;
 }
 
+function WeightTrend({ weights }: { weights: number[] }) {
+  if (weights.length < 2) return <small>Trend after 2 weekly weights</small>;
+  const low = Math.min(...weights), high = Math.max(...weights);
+  const points = weights.map((weight, i) => ({
+    x: 5 + 110 * i / (weights.length - 1),
+    y: 22 - (weight - (high + low) / 2) * 30 / Math.max(1, high - low),
+  }));
+  const line = points.map(p => p.x + "," + p.y).join(" ");
+  return <svg viewBox="0 0 120 44" role="img" aria-label={"Last " + weights.length + " weekly weights in kg: " + weights.join(", ")}>
+    <polygon points={"5,42 " + line + " 115,42"} fill="currentColor" opacity=".1"/>
+    <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
+    {points.map((p,i) => <circle key={i} cx={p.x} cy={p.y} r={i===points.length-1 ? 4 : 2.2} fill="currentColor"/>)}
+  </svg>;
+}
+
 export function HomeHealthPanel({ client, records }: HealthData) {
-  const [open, setOpen] = useState(false);
   const latest = records.at(-1);
   const { initial: v } = initialMeasurements(client, latest);
-  const { bmi, bmr } = bodyMetrics(Number(v.age), v.sex, Number(v.weight), Number(v.height), Number(v.waist), Number(v.hip));
+  const weights = records.map(r => Number(r.Weight)).filter(w => Number.isFinite(w) && w > 0);
+  const start = Number(client.OnBoardUserAttributes?.weight) || weights[0];
+  const current = weights.at(-1) ?? start;
+  const { bmi, category, bmr, whr } = bodyMetrics(Number(v.age), v.sex, current, Number(v.height), Number(v.waist), Number(v.hip));
   const tdee = v.activity ? tdeeFromBmr(bmr, v.activity) : null;
-  return <>
-    <button className="home-health-toggle" aria-expanded={open} aria-controls="my-health-details" onClick={() => setOpen(!open)}>
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 font-semibold"><HeartPulse size={19}/>
-          {open ? "Hide details" : "View full health overview"}
+  const screening = waistHipStatus(whr, v.sex);
+  return <Dialog>
+    <DialogTrigger asChild>
+      <button type="button" className="home-health-toggle">
+        <span className="flex items-center gap-2 font-bold text-base">
+          <HeartPulse size={20}/> My health
+          <span className="ml-auto flex items-center text-xs font-semibold">View details <ChevronRight size={16}/></span>
         </span>
-        <ChevronDown size={18} className={open ? "rotate-180" : ""}/>
-      </span>
-      {!open && <>
-        <span className="mt-4 grid grid-cols-3 gap-2">
-          {[["BMI", bmi?.toFixed(1) ?? "—"], ["BMR", fmt(bmr)], ["TDEE", fmt(tdee)]].map(([label, value]) =>
-            <span key={label} className="flex flex-col gap-1">
-              <span className="text-xs text-teal-100">{label}</span>
-              <strong className="text-xl">{value}</strong>
-              <span className="text-xs text-teal-100">{label === "BMI" ? "kg/m²" : "kcal/day"}</span>
+        <span className="home-weight">
+          <span>Starting<strong>{start ? start + " kg" : "—"}</strong></span>
+          <span>Current<strong>{current ? current + " kg" : "—"}</strong></span>
+          <span><WeightTrend weights={weights.slice(-8)}/></span>
+        </span>
+        <span className="home-health-stats">
+          {[["BMI", bmi?.toFixed(1) ?? "—",category || "kg/m²"], ["Waist to hip", screening.display, screening.status],
+            ["BMR", fmt(bmr),"kcal/day"], ["TDEE", fmt(tdee),"kcal/day"]].map(([label, value, unit]) =>
+            <span key={label} data-metric={label} data-category={label === "BMI" ? category : label === "Waist to hip" ? screening.status : undefined}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+              {label === "BMI" && bmi !== null && <MetricScale value={bmi}/>}
+              {label === "Waist to hip" && whr !== null && <MetricScale value={whr} screening={screening}/>}
+              <small>{unit}</small>
             </span>)}
         </span>
-        <span className="mt-4 block border-t border-white/20 pt-3 text-xs text-teal-100">
-          {latest ? "Weekly update · " + moment(latest.DateRange, "DD-MM-YYYY").format("D MMM YYYY") : "Registration measurements"}
-          {(!bmr || !tdee || !bmi) && " · Open details to review missing inputs"}
-        </span>
-      </>}
-    </button>
-    <div id="my-health-details" hidden={!open}>
-      {open && <HealthPanel client={client} records={records} />}
-    </div>
-  </>;
+        {(!bmr || !tdee || !bmi) && <span className="block mt-2 text-xs">Review missing measurements in details</span>}
+      </button>
+    </DialogTrigger>
+    <DialogContent className="home-health-dialog w-[94vw] max-w-3xl rounded-2xl p-0 gap-0">
+      <div className="p-4 pr-12 border-b">
+        <DialogTitle className="flex items-center gap-2"><HeartPulse size={21} className="text-[var(--accent)]"/>My health</DialogTitle>
+        <DialogDescription className="sr-only">Review your measurements, energy estimates and trends.</DialogDescription>
+      </div>
+      <div className="overflow-y-auto overscroll-contain p-3 sm:p-5" tabIndex={0}>
+        <HealthPanel client={client} records={records} student />
+      </div>
+    </DialogContent>
+  </Dialog>;
 }

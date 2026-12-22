@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { bodyMetrics, tenYearRisk } from "../src/lib/clientHealth.ts";
+import { bodyMetrics, tenYearRisk, waistHipStatus } from "../src/lib/clientHealth.ts";
+assert.equal(waistHipStatus(0.87, "male").status, "Below threshold");
+assert.equal(waistHipStatus(0.87, "female").status, "Elevated risk");
+assert.equal(waistHipStatus(0.90, "male").status, "At threshold");
+assert.equal(waistHipStatus(0.85, "female").status, "At threshold");
+assert.equal(waistHipStatus(0.851, "female").display, ">0.85");
+assert.equal(waistHipStatus(0.87, "").status, "Unclassified");
+assert.equal(waistHipStatus(null, "male").status, "Unavailable");
 const m = bodyMetrics(50, "male", 81, 180, 88, 100);
 assert.equal(m.bmr, 1690);
 assert.equal(m.bmi, 25);

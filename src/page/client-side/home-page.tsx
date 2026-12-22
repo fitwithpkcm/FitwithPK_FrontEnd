@@ -655,6 +655,8 @@ export default function HomePage() {
         </div>
       </header>
       <div className="pk-wrap pk-content">
+        {user?.info.IdUser && <HomeHealth key={user.info.IdUser} userId={user.info.IdUser}
+          profile={loggedUserDetails} profileLoading={profileLoading} retryProfile={() => queryClient.invalidateQueries({ queryKey: LOGGED_USER_DETAILS_QUERY_KEY })} />}
         {/* Payment expired banner */}
         {showExpiredBanner && (
           <div className="flex items-start justify-between gap-3 rounded-xl px-4 py-3 mb-4 border border-red-200 bg-white shadow-sm border-l-4 border-l-red-500">
@@ -938,8 +940,6 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
-        {user?.info.IdUser && <HomeHealth key={user.info.IdUser} userId={user.info.IdUser}
-          profile={loggedUserDetails} profileLoading={profileLoading} retryProfile={() => queryClient.invalidateQueries({ queryKey: LOGGED_USER_DETAILS_QUERY_KEY })} />}
       </div>
       </main>
 

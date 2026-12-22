@@ -1,8 +1,8 @@
-.pk-home {
+.pk-home, .home-health-dialog {
   --ink:#101c23; --surface:white; --sub:#566570; --edge:#e1e7eb; --accent:#08765c;
   background:#f2f5f6; color:var(--ink); font-variant-numeric:tabular-nums;
 }
-.dark .pk-home {
+.dark .pk-home, .dark .home-health-dialog {
   --ink:#f4f8fa; --surface:#182127; --sub:#b1bec7; --edge:#2b363e; --accent:#c2ff59;
   background:#0c1216;
 }
@@ -69,8 +69,67 @@
   .pk-check .flex-wrap {justify-content:start;margin-top:10px}
 }
 
-.home-health { --paper:var(--surface); --muted:var(--sub); --line:var(--edge); --soft:#f2f7f6; padding-bottom:64px; font-size:14px }
-.dark .home-health { --soft:#0b1c21 }
-.home-health-toggle { width:100%; padding:18px; text-align:left; color:white; background:linear-gradient(120deg,#102f33,#086354); border-radius:20px }
-.home-health-toggle svg { color:#c1fa63 }
-.home-health-toggle[aria-expanded=true] { margin-bottom:16px }
+.home-health {margin:16px 0;font-size:14px}
+.home-health-dialog {
+  --paper:var(--surface); --muted:var(--sub); --line:var(--edge); --soft:#f2f7f6;
+  max-height:90dvh;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);font-size:14px
+}
+.dark .home-health-dialog {--soft:#0b1c21}
+.home-health-dialog > div:first-child {background:var(--paper);border-radius:16px 16px 0 0}
+.home-health-dialog .health-stack {gap:12px}
+.home-health-dialog .health-stack > label {background:var(--paper);padding:10px 14px;border:1px solid var(--line);border-radius:16px;color:var(--sub)}
+.home-health-dialog .health-stack > label select {padding:4px 0;background:transparent;font-size:14px}
+.home-health-dialog details.health-box {padding:14px 16px}
+.home-health-dialog details summary {font-size:14px}
+.home-health-dialog details[open] summary svg:last-child {transform:rotate(180deg)}
+.health-views {display:flex;gap:4px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:4px}
+.health-views button {flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;min-height:40px;font-size:13px;font-weight:650;color:var(--sub)}
+.health-views button[aria-pressed=true] {background:#0b665a;color:white}
+.health-views button[aria-pressed=true] svg {color:#c1fa63}
+.weight-story {padding:16px;border-radius:20px;background:radial-gradient(ellipse at 98% 0%,#176554,transparent 70%),#10242c;color:#cee4e0;font-size:12px}
+.weight-story svg,.weight-story .weight-change {color:#c1fa63}
+.weight-story strong {color:white;font-size:34px;margin:6px 0}
+.weight-story small {font-size:16px;letter-spacing:0}
+.weight-change {background:#ffffff10;border-radius:10px;padding:4px 8px;font-weight:600}
+.weight-plot {position:relative;display:flex;height:94px;margin:6px 0;background:repeating-linear-gradient(to bottom,#ffffff15 0 1px,transparent 1px 31px)}
+.weight-plot svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.weight-plot button {position:relative;flex:1;border-radius:10px}
+.weight-plot button:hover {background:#ffffff0d}
+.weight-plot i {position:absolute;left:50%;transform:translate(-50%,-50%);width:10px;height:10px;background:#123438;border-radius:50%;border:2px solid #c1fa63}
+.weight-plot button[aria-pressed=true] i {background:#c1fa63;box-shadow:0 0 0 6px #c1fa6338;width:13px;height:13px}
+.weight-hint {margin-top:12px;color:#bfdbd7;font-size:11px}
+.home-health-dialog .health-cards h2 svg {background:var(--soft);border-radius:10px;padding:6px;width:32px;height:32px}
+.home-health-dialog .health-cards section:last-child h2 svg {color:#9661df}
+.home-health-toggle {
+  width:100%; padding:14px 18px; text-align:left; color:var(--ink); background:var(--surface);
+  border:1px solid var(--edge); border-radius:20px; box-shadow:0 4px 14px #102f3308
+}
+.home-health-toggle:is(:hover,:focus-visible) {border-color:var(--accent)}
+.home-health-toggle svg,.home-health-toggle .ml-auto {color:var(--accent)}
+.home-weight {display:grid;grid-template-columns:1fr 1fr 1.25fr;align-items:center;gap:6px;margin:12px 0;color:var(--sub);font-size:12px}
+.home-weight strong {display:block;color:var(--ink);font-size:clamp(16px,4vw,21px);letter-spacing:-.04em}
+.home-weight > span:nth-child(2) strong {color:var(--accent)}
+.home-weight svg {width:100%;max-height:48px}
+.home-weight small {display:block;text-align:center;line-height:1.3}
+.home-health-stats {display:grid;grid-template-columns:1.32fr 1.12fr 1fr 1fr;gap:clamp(4px,1vw,8px)}
+.home-health-stats > span {
+  --tone:#64748b;--text:#364454;--night:#cbd5e1;
+  background:color-mix(in srgb,var(--tone) 11%,var(--surface));
+  color:var(--text);border-radius:12px;padding:8px 2px;text-align:center;
+  font-size:11px;font-weight:600;line-height:1.3;overflow-wrap:anywhere
+}
+.home-health-stats [data-category="Underweight"] {--tone:#2688ec;--text:#18569e;--night:#9bceff}
+.home-health-stats [data-category="Healthy weight"] {--tone:#01b978;--text:#056247;--night:#82efc3}
+.home-health-stats [data-category="Overweight"] {--tone:#f7a313;--text:#874600;--night:#ffd789}
+.home-health-stats [data-category="Obesity"] {--tone:#f75271;--text:#a12240;--night:#ffafbe}
+.home-health-stats :is([data-category="Below threshold"],[data-category="At threshold"]) {--tone:#01b978;--text:#056247;--night:#82efc3}
+.home-health-stats [data-category="Elevated risk"] {--tone:#f75271;--text:#a12240;--night:#ffafbe}
+.home-health-stats [data-metric="BMR"] {--tone:#0fabc3;--text:#086074;--night:#90e6f4}
+.home-health-stats [data-metric="TDEE"] {--tone:#5967ec;--text:#4149a6;--night:#bec5ff}
+.dark .home-health-stats > span {background:color-mix(in srgb,var(--tone) 19%,var(--surface));color:var(--night)}
+.home-health-stats strong {display:block;margin:3px 0;font-size:17px;letter-spacing:-.03em}
+.home-health-stats small {font-size:clamp(10px,2.6vw,11px);font-weight:500}
+@media(max-width:360px) {
+  .home-health-toggle {padding-inline:10px}
+  .home-health-stats > span {font-size:10px}
+}
