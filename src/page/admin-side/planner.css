@@ -187,3 +187,123 @@
 .wp-form :is(input,select,textarea){font-size:16px}
 .wp-switch small{font-size:10px}
 }
+
+/* Meal and workout editors */
+.cp-page .cp-settings,.mp-picker,.cp-page .cp-summary {
+  background:white;color:#142e33;border:1px solid #d5e5e2;border-radius:18px;padding:18px;max-height:none;overflow:visible
+}
+.cp-page .cp-summary small,.mp-picker article span {font-size:11px;font-weight:750;color:#08705b;text-transform:uppercase;letter-spacing:.06em}
+.cp-page .cp-summary h2,.mp-picker h2 {font-size:20px;line-height:1.25;font-weight:750;letter-spacing:-.03em}
+.cp-page .cp-summary p,.mp-picker p {font-size:13px;color:#516c70;line-height:1.5;margin-top:4px}
+.cp-page .cp-actions button,.mp-picker button {background:#e8f4f1;color:#075e52;padding:10px 13px;border-radius:11px;font-size:13px;font-weight:650}
+.cp-page .cp-actions button:first-child,.mp-results button {background:#08685b;color:white}
+.mp-picker {display:grid;gap:14px;background:linear-gradient(130deg,#e1f6ee,#f9fefa);border-color:#b3dfcf}
+.mp-picker input {background:white;border-color:#c3dad5;border-radius:11px}
+.mp-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.mp-heading button {background:white;border:1px solid #bddcd4}
+.mp-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:start;gap:10px;max-height:max(230px,42dvh);overflow:auto}
+.mp-results article {padding:15px;background:white;border-radius:14px;border:1px solid #d1e4df;overflow-wrap:anywhere}
+.mp-results h3 {font-size:16px;font-weight:700;margin-top:3px}
+.mp-results details {margin:12px 0;font-size:13px}
+.mp-results summary {cursor:pointer;color:#08685b;font-weight:600}
+.mp-results button {width:100%}
+.mp-picker button:hover {filter:brightness(.95)}
+.mp-picker button:disabled {opacity:.5}
+@media(max-width:860px){
+  .cp-page .cp-summary {display:block}
+  .cp-page .cp-actions {margin-top:12px}
+  .cp-page .cp-actions button {padding:9px;font-size:12px}
+  .mp-picker,.cp-page .cp-summary {padding:14px}
+}
+
+.wd-date,.wd-date label,.wd-date button,.wd-top,.wd-tools,.wd-plan button.wd-link,.wd-primary {display:flex;align-items:center;gap:8px}
+.wd-date {margin-top:10px;justify-content:center}
+.wd-date label,.wd-date button {position:relative;justify-content:center;border-radius:11px;background:#ffffff10;height:38px;font-size:14px;font-weight:600}
+.wd-date label {flex:1}
+.wd-date button {width:38px}
+.wd-date input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.wd-date label:focus-within {outline:2px solid #c1fa63}
+.wd-plan {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;border:1px solid #cde2dc;border-radius:18px;padding:20px;background:linear-gradient(145deg,#fff 40%,#ebf8f2);color:#12373a}
+.wd-top,.wd-tools {justify-content:space-between;flex-wrap:wrap;gap:14px}
+.wd-plan h2 {font-size:21px;font-weight:750;letter-spacing:-.03em}
+.wd-plan p {font-size:13px;color:#516c70;margin-top:4px}
+.wd-plan button.wd-link,.wd-primary {font-weight:650;font-size:14px;min-height:40px}
+.wd-link {color:#076b5f;justify-self:start}
+.wd-primary {background:#09695c;color:#fff;justify-content:center;border-radius:12px;padding:12px 18px}
+.wd-primary:hover {background:#084e48}
+.wd-link:hover {text-decoration:underline}
+.wd-tools {border-top:1px solid #d5e7e1;padding-top:10px}
+.wd-tools h3 {font-size:15px;font-weight:700}
+.wd-plan .mp-results {max-height:none;overflow:visible}
+.wd-more {margin-top:10px;font-size:13px;color:#12695e}
+.wd-more summary {cursor:pointer;font-weight:600;padding:5px 0}
+.wd-more[open]>div {margin-top:8px}
+@media(max-width:600px){
+  .wd-plan {padding:16px;gap:10px}
+  .wd-primary {width:100%}
+  .wd-date label {font-size:12px}
+}
+
+.cp-editor .cw-fields select,.we-picker select {width:100%;min-width:0;background:#f8fbfa;color:#12383a;border:1px solid #d5e5e0;border-radius:11px;padding:8px;font-size:14px;min-height:42px}
+.cp-editor .cw-fields select {margin-top:5px}
+.we-picker {height:80dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.we-picker>div:first-child,.we-picker>div:last-child {flex:none;background:white}
+.we-picker>div:nth-child(2) {min-height:0;padding-top:10px;overscroll-behavior:contain}
+.we-picker [aria-pressed=true] {border-color:#12836c;background:#e5f8ee}
+.we-picker .bg-blue-600 {background:#09695c}
+.cp-editor.we-dialog[role=dialog] {display:flex;flex-direction:column;gap:0;padding:0;width:min(760px,96vw);border-radius:20px;max-height:92dvh}
+.we-dialog>button.absolute {display:none}
+.we-dialog .cw-heading {padding-top:16px}
+.we-dialog .cw-footer .cp-save:only-child {width:100%}
+.we-dialog .cw-body {overscroll-behavior:contain}
+.we-dialog .cw-footer {background:white;border-top:1px solid #d5e5e0}
+
+/* Workout calendar */
+.wc-board {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:#153538}
+.wc-board header,.wc-tools,.wc-summary,.wc-key,.wc-copy,.wc-row,.wc-tools button {display:flex;align-items:center;gap:8px}
+.wc-board header {justify-content:center;position:relative;padding:4px 0}
+.wc-board header h2 {font-size:18px;font-weight:750;min-width:170px;text-align:center;letter-spacing:-.03em}
+.wc-board header button,.wc-tools button,.wc-copy {border-radius:11px;background:white;border:1px solid #d3e4df;color:#076959;font-weight:650;font-size:13px;padding:8px}
+.wc-today {position:absolute;right:0}
+.wc-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;border:1px solid #d5e4e0;background:#d5e4e0;border-radius:15px;overflow:hidden}
+.wc-grid strong {background:#164541;color:#fff;text-align:center;padding:9px 0;font-size:12px}
+.wc-grid i {background:#edf4f2}
+.wc-grid article {background:white;display:flex;flex-direction:column;align-items:stretch;min-height:clamp(72px,10dvh,100px);padding:4px;gap:3px;min-width:0}
+.wc-board[data-month=false] article {min-height:146px}
+.wc-grid [data-selected=true] {background:#f0fbf6;box-shadow:inset 0 0 0 2px #14816c}
+.wc-number {display:flex;align-items:center;font-size:13px;font-weight:650}
+.wc-number span {display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%}
+.wc-grid [data-today=true] .wc-number span {background:#08715e;color:white}
+.wc-event {background:#e5efff;color:#244988;border-radius:6px;padding:5px;text-align:left;font-size:12px;font-weight:650;line-height:1.3;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.wc-event[data-status=Completed] {background:#d7f5e7;color:#086449}
+.wc-event[data-status=Missed] {background:#ffe5df;color:#923a2d}
+.wc-event[data-status=Rescheduled] {background:#fff0ce;color:#834d08}
+.wc-add {display:grid;place-items:center;flex:1;min-height:22px;color:#71968e;border-radius:6px}
+.wc-board button:hover {box-shadow:inset 0 0 0 1px #56a799}
+.wc-summary {justify-content:space-between;font-size:12px;color:#4f6868;flex-wrap:wrap}
+.wc-key b {font-weight:500;display:flex;align-items:center;gap:4px}
+.wc-key b:before {content:"";height:8px;width:8px;border-radius:50%;background:#688dd0}
+.wc-key b:nth-child(2):before {background:#149968}
+.wc-key b:nth-child(3):before {background:#db7561}
+.wc-detail {background:white;border-radius:15px;border:1px solid #d5e4e0;padding:12px}
+.wc-tools {flex-wrap:wrap}
+.wc-tools h3 {margin-right:auto;font-size:16px;font-weight:700}
+.wc-tools button:first-of-type {background:#086b5b;color:white}
+.wc-row {width:100%;justify-content:space-between;padding:10px 0 0;margin-top:10px;border-top:1px solid #e1ece9;text-align:left;overflow-wrap:anywhere;font-weight:600}
+.wc-row small {display:block;color:#567271;font-weight:400}
+.wc-copy {justify-content:center}
+@media(max-width:600px){
+  .cp-workouts .wp-switch svg {display:none}
+  .cp-workouts main:has(.wc-board) {padding:8px 6px 110px}
+  .wc-board header {justify-content:flex-start;gap:4px}
+  .wc-board header h2 {font-size:14px;min-width:0;flex:1}
+  .wc-today {position:static}
+  .wc-grid article {padding:3px 1px;min-height:62px}
+  .wc-number {justify-content:center;font-size:12px}
+  .wc-number span {min-width:23px;height:23px}
+  .wc-grid strong {font-size:11px}
+  .wc-event {font-size:11px;padding:4px 2px;text-align:center}
+  .wc-summary {padding:0 5px}
+  .wc-tools {gap:5px}
+  .wc-tools button {font-size:12px;padding:7px;gap:3px}
+}

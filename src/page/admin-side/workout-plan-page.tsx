@@ -4,7 +4,7 @@ import { useAuth } from "../../hooks/use-auth";
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { useQuery, useMutation, useQueries } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Plus, Trash2, Pencil, Check, Dumbbell, Video,
   ChevronLeft, ChevronRight, ArrowRightLeft, Eye,
@@ -74,41 +74,6 @@ function buildWeek(center: string): string[] {
 }
 
 // ── Week Strip ────────────────────────────────────────────────────
-
-function WeekStrip({ selected, onSelect }: { selected: string; onSelect: (d: string) => void }) {
-  const week = buildWeek(selected);
-  const labels = ["M","T","W","T","F","S","S"];
-  const shift = (dir: -1|1) => onSelect(ddmmyyyy(moment(selected,"DD-MM-YYYY").add(dir*7,"days")));
-
-  return (
-    <div className="flex items-center gap-1 bg-white/5 rounded-xl px-1 py-1 mt-2">
-      <button onClick={() => shift(-1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
-        <ChevronLeft className="h-4 w-4" />
-      </button>
-      <div className="flex flex-1 justify-around">
-        {week.map((day, i) => {
-          const active = day === selected;
-          const todayDay = isToday(day);
-          return (
-            <button key={day} onClick={() => onSelect(day)} className="flex flex-col items-center gap-0.5 py-0.5">
-              <span className={`text-[9px] font-medium ${active ? "text-white" : "text-blue-200"}`}>{labels[i]}</span>
-              <div className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                active ? "bg-lime-300 text-teal-950 font-bold shadow"
-                : todayDay ? "border border-white/60 text-white"
-                : "text-blue-100 hover:bg-white/10"
-              }`}>
-                <span className="text-xs font-semibold">{moment(day,"DD-MM-YYYY").date()}</span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <button onClick={() => shift(1)} className="p-1.5 text-blue-200 hover:text-white transition-colors">
-        <ChevronRight className="h-4 w-4" />
-      </button>
-    </div>
-  );
-}
 
 // Copies a library item's defaults onto a new/existing exercise-in-plan row.
 // Shared by the inline autocomplete (ExerciseEditorRow) and the exercise
@@ -216,8 +181,6 @@ function ExerciseEditorRow({ ex, index, library, onChange, onRemove }: {
   onChange: (i: number, f: keyof IExercise, v: string|number) => void;
   onRemove: (i: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-
   const handleSelectFromLibrary = (item: IExerciseLibraryItem) => {
     // Patch all fields at once via individual onChange calls
     const mapped = libraryItemToExercise(item, ex.SortOrder);
@@ -240,18 +203,14 @@ function ExerciseEditorRow({ ex, index, library, onChange, onRemove }: {
         <ExerciseNameInput
           value={ex.ExerciseName}
           library={library}
-          autoOpenLibrary={!ex.ExerciseName.trim()}
+          autoOpenLibrary={false}
           onChange={v => onChange(index, "ExerciseName", v)}
           onSelectFromLibrary={handleSelectFromLibrary}
         />
-        <button onClick={() => setExpanded(e => !e)} className="p-1 text-gray-400 hover:text-gray-600 flex-shrink-0">
-          {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-        <button onClick={() => onRemove(index)} className="p-1 text-gray-300 dark:text-gray-600 hover:text-red-500 flex-shrink-0">
+        <button aria-label={"Remove exercise "+(index+1)} onClick={() => onRemove(index)} className="p-1 text-gray-300 dark:text-gray-600 hover:text-red-500 flex-shrink-0">
           <X className="h-4 w-4" />
         </button>
       </div>
-      {expanded && (
         <div className="px-3 pb-3 space-y-2 border-t border-gray-200 dark:border-gray-600">
           <div className="grid grid-cols-3 gap-2 pt-2">
             <div>
@@ -267,12 +226,14 @@ function ExerciseEditorRow({ ex, index, library, onChange, onRemove }: {
                 className="h-8 text-sm text-center" />
             </div>
             <div>
-              <label className="text-[10px] text-gray-500 block mb-1">Weight</label>
+              <label className="text-[10px] text-gray-500 block mb-1">{ex.WeightUnit ? "Weight ("+ex.WeightUnit+")" : "Weight"}</label>
               <Input type="number" min={0} placeholder="—" value={ex.TargetWeight ?? ""}
                 onChange={e => onChange(index, "TargetWeight", parseFloat(e.target.value)||0)}
                 className="h-8 text-sm text-center" />
             </div>
           </div>
+          <details className="wd-more">
+            <summary>Unit, rest, progression &amp; notes</summary>
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="text-[10px] text-gray-500 block mb-1">Unit</label>
@@ -307,8 +268,8 @@ function ExerciseEditorRow({ ex, index, library, onChange, onRemove }: {
               onChange={e => onChange(index,"Notes",e.target.value)}
               className="h-8 text-sm" />
           </div>
+          </details>
         </div>
-      )}
     </div>
   );
 }
@@ -318,7 +279,7 @@ function ExerciseEditorRow({ ex, index, library, onChange, onRemove }: {
 // several at once, confirm to append them all to the draft workout in one go.
 // Modeled directly on FoodBrowserDialog's cart/search/chip pattern.
 
-function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfirm, onLibraryRefresh }: {
+function ExercisePicker({ open, library, baseSortOrder, onClose, onConfirm, onLibraryRefresh }: {
   open: boolean;
   library: IExerciseLibraryItem[];
   baseSortOrder: number;
@@ -344,7 +305,7 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
       setCreating(false);
       setNewName("");
       setNewMuscle("");
-      setTimeout(() => searchRef.current?.focus(), 80);
+      searchRef.current?.focus({preventScroll:true});
     }
   }, [open]);
 
@@ -399,7 +360,7 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
   const renderRow = (item: IExerciseLibraryItem, inCart: boolean) => (
     <button
       key={item.IdLibraryItem ?? item.ExerciseName}
-      onClick={() => toggle(item)}
+      aria-pressed={inCart} onClick={() => toggle(item)}
       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border text-left transition-colors ${
         inCart
           ? "border-blue-300 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800"
@@ -418,58 +379,33 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
       <span className={`flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ${
         inCart ? "bg-blue-600 text-white" : "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
       }`}>
-        {inCart ? "Added" : "+ Add"}
+        {inCart ? "✓ Selected" : "Select"}
       </span>
     </button>
   );
 
   return (
-    <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DialogContent className="wp-form max-w-lg max-h-[85vh] flex flex-col p-0 gap-0">
-        <div className="px-5 pt-5 pb-3 flex-shrink-0">
-          <DialogHeader className="p-0">
-            <DialogTitle className="text-lg font-bold text-gray-900 dark:text-white">Exercises</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-gray-400 mt-0.5">{library.length} exercises in your library</p>
+    <div className="we-picker">
+        <div className="px-5 pt-3 pb-3">
+          <div className="flex items-center gap-3"><button aria-label="Back to draft" onClick={onClose}><ChevronLeft/></button>
+            <h2 className="font-bold text-lg">Choose exercises</h2>
+          </div>
           <div className="relative mt-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input ref={searchRef} placeholder="Search…" value={query} onChange={e => setQuery(e.target.value)}
               className="pl-9 bg-white dark:bg-gray-800" />
           </div>
-          <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1">
-            {["All", ...MUSCLE_GROUPS].map(m => (
-              <button key={m} onClick={() => setMuscleFilter(m)}
-                className={`flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
-                  muscleFilter === m
-                    ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900"
-                    : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300"
-                }`}>
-                {m}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-1.5 mt-1.5 overflow-x-auto pb-1">
-            <button onClick={() => setEquipmentFilter("All")}
-              className={`flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
-                equipmentFilter === "All"
-                  ? "bg-emerald-600 text-white"
-                  : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400"
-              }`}>
-              Any equipment
-            </button>
-            {equipmentOptions.map(eq => (
-              <button key={eq} onClick={() => setEquipmentFilter(eq)}
-                className={`flex-shrink-0 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors ${
-                  equipmentFilter === eq
-                    ? "bg-emerald-600 text-white"
-                    : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400"
-                }`}>
-                {eq}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 mt-2">
+            <select aria-label="Muscle group" value={muscleFilter} onChange={e=>{setMuscleFilter(e.target.value);setEquipmentFilter("All")}}>
+              <option value="All">All muscles</option>
+              {MUSCLE_GROUPS.map(m=><option key={m}>{m}</option>)}
+            </select>
+            <select aria-label="Equipment" value={equipmentFilter} onChange={e=>setEquipmentFilter(e.target.value)}>
+              <option value="All">All equipment</option>
+              {equipmentOptions.map(eq=><option key={eq}>{eq}</option>)}
+            </select>
           </div>
         </div>
-
         <div className="overflow-y-auto px-5 pb-4 space-y-2 flex-1">
           {/* Create your own exercise */}
           {creating ? (
@@ -510,17 +446,26 @@ function ExerciseBrowserDialog({ open, library, baseSortOrder, onClose, onConfir
         <div className="px-5 py-3 border-t border-gray-100 dark:border-gray-700 flex-shrink-0">
           <Button onClick={handleConfirm} disabled={cart.size === 0}
             className="w-full h-11 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
-            Add {cart.size > 0 ? cart.size : ""} exercise{cart.size === 1 ? "" : "s"} to workout
+            {cart.size ? "Add "+cart.size+" exercise"+(cart.size===1?"":"s") : "Select exercises above"}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }
 
 // ── Workout Editor Drawer ─────────────────────────────────────────
 
-function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
+function ExerciseActions({browse,custom}:{browse:()=>void;custom:()=>void}) {
+  return (
+            <div className="cw-add">
+              <button onClick={browse}><BookOpen size={19}/><span>Add exercises<small>Choose from the library</small></span></button>
+              <button onClick={custom}><Plus size={19}/><span>Custom exercise<small>Enter your own movement</small></span></button>
+            </div>
+
+  );
+}
+
+function WorkoutEditor({ clientName, open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
   clientName:string; open: boolean; initial: IWorkout | null; saving: boolean;
   library: IExerciseLibraryItem[]; onLibraryRefresh: () => void;
   onClose: () => void; onSave: (w: IWorkout) => void;
@@ -528,7 +473,7 @@ function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLib
   const [workout, setWorkout] = useState<IWorkout | null>(null);
   const [browserOpen, setBrowserOpen] = useState(false);
 
-  useEffect(() => { if (open && initial) setWorkout(JSON.parse(JSON.stringify(initial))); }, [open, initial]);
+  useEffect(() => { if (open && initial) {setBrowserOpen(false); setWorkout(JSON.parse(JSON.stringify(initial)));} }, [open, initial]);
   if (!workout) return null;
 
   const setField = (f: keyof IWorkout, v: string) => setWorkout(w => w ? { ...w, [f]: v } : w);
@@ -544,27 +489,37 @@ function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLib
     if (!workout.WorkoutName.trim()) { toast.error("Workout name required"); return; }
     if (workout.Exercises.length === 0) { toast.error("Add at least one exercise"); return; }
     for (const ex of workout.Exercises) if (!ex.ExerciseName.trim()) { toast.error("All exercises need a name"); return; }
-    onSave(workout);
+    onSave({...workout,Exercises:workout.Exercises.map((ex,SortOrder)=>({...ex,SortOrder}))});
   };
 
   return (
-    <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="cp-editor bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
+    <Dialog open={open} onOpenChange={v=>{if(!v && !saving) browserOpen ? setBrowserOpen(false) : onClose()}}>
+      <DialogContent className="cp-editor we-dialog" aria-describedby={undefined} onInteractOutside={e=>e.preventDefault()} onOpenAutoFocus={e=>e.preventDefault()}>
+        <DialogTitle className="sr-only">{browserOpen?"Choose exercises":"Workout editor"}</DialogTitle>
+      {browserOpen ? (
+      <ExercisePicker
+        open={browserOpen}
+        library={library}
+        baseSortOrder={workout.Exercises.length}
+        onClose={() => setBrowserOpen(false)}
+        onConfirm={addFromBrowser}
+        onLibraryRefresh={onLibraryRefresh}
+      />
+      ) : <>
         <div className="cw-heading">
           <i><Dumbbell/></i><div><small>{clientName}</small><h2>{workout.IdWorkout?"Edit workout":"New workout"}</h2></div>
-          <button aria-label="Close workout" onClick={onClose}><X size={20}/></button>
+          <button aria-label="Close workout" disabled={saving} onClick={onClose}><X size={20}/></button>
         </div>
         <div className="cw-body">
           <section>
             <div className="cw-fields">
-              <label>Workout name<Input placeholder="Name your session" value={workout.WorkoutName} onChange={e=>setField("WorkoutName",e.target.value)}/></label>
+              <label>Workout name<datalist id="session-names">{WORKOUT_TYPES.filter(t=>t!=="Rest Day").map(t=><option key={t} value={t}/>)}</datalist><Input list="session-names" placeholder="Name your session" value={workout.WorkoutName} onChange={e=>setField("WorkoutName",e.target.value)}/></label>
               <label>Scheduled date<Input type="date" value={fmtToDateInput(workout.ScheduledDate)} onChange={e=>setField("ScheduledDate",e.target.value?dateInputToFmt(e.target.value):"")}/></label>
             </div>
-            {!workout.IdWorkout&&<div className="cp-presets">{WORKOUT_TYPES.filter(type=>type!=="Rest Day").map(type=>
-              <button key={type} aria-pressed={workout.WorkoutName===type} onClick={()=>setField("WorkoutName",type)}>{type}</button>)}</div>}
-            <label>Coach notes <span>Optional</span>
-              <textarea rows={2} placeholder="Focus, tempo or rest instructions" value={workout.Notes??""} onChange={e=>setField("Notes",e.target.value)}/>
-            </label>
+            <details className="wd-more">
+              <summary>{workout.Notes?"View coach notes":"Add coach notes"}</summary>
+              <textarea aria-label="Coach notes" rows={2} placeholder="Focus, tempo or rest instructions" value={workout.Notes??""} onChange={e=>setField("Notes",e.target.value)}/>
+            </details>
           </section>
           <section>
             <h3>Exercises <span>{workout.Exercises.length}</span></h3>
@@ -573,14 +528,11 @@ function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLib
                 <ExerciseEditorRow key={i} ex={ex} index={i} library={library} onChange={changeEx} onRemove={removeEx} />
               ))}
             </div>
-            <div className="cw-add">
-              <button onClick={()=>setBrowserOpen(true)}><BookOpen size={19}/><span>Browse library<small>Select multiple exercises</small></span></button>
-              <button onClick={addEx}><Plus size={19}/><span>Custom exercise<small>Enter your own movement</small></span></button>
-            </div>
+            <ExerciseActions browse={()=>setBrowserOpen(true)} custom={addEx}/>
           </section>
         </div>
         <div className="cw-footer">
-          <div><b>{workout.Exercises.length} exercises</b><small>{workout.Exercises.reduce((total,e)=>total+Number(e.Sets||0),0)} total sets</small></div>
+          <div><b>{workout.Exercises.length} {workout.Exercises.length===1?"exercise":"exercises"}</b><small>{workout.Exercises.reduce((total,e)=>total+Number(e.Sets||0),0)} total sets</small></div>
           <button onClick={handleSave} disabled={saving}
             className="cp-save w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
             {saving
@@ -588,16 +540,9 @@ function WorkoutEditorDrawer({ clientName, open, initial, saving, library, onLib
               : <><Check className="h-4 w-4" strokeWidth={3} /> Save Workout</>}
           </button>
         </div>
-      </DrawerContent>
-      <ExerciseBrowserDialog
-        open={browserOpen}
-        library={library}
-        baseSortOrder={workout.Exercises.length}
-        onClose={() => setBrowserOpen(false)}
-        onConfirm={addFromBrowser}
-        onLibraryRefresh={onLibraryRefresh}
-      />
-    </Drawer>
+      </>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1179,14 +1124,14 @@ const TEMPLATE_CATEGORIES = [
   'Full Body', 'Cardio', 'Mobility', 'Flexibility', 'Other',
 ];
 
-function TemplateEditorDrawer({ open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
+function TemplateEditor({ open, initial, saving, library, onLibraryRefresh, onClose, onSave }: {
   open: boolean; initial: IWorkoutTemplate | null; saving: boolean;
   library: IExerciseLibraryItem[]; onLibraryRefresh: () => void;
   onClose: () => void; onSave: (t: IWorkoutTemplate) => void;
 }) {
   const [tpl, setTpl] = useState<IWorkoutTemplate | null>(null);
   const [browserOpen, setBrowserOpen] = useState(false);
-  useEffect(() => { if (open && initial) setTpl(JSON.parse(JSON.stringify(initial))); }, [open, initial]);
+  useEffect(() => { if (open && initial) {setBrowserOpen(false); setTpl(JSON.parse(JSON.stringify(initial)));} }, [open, initial]);
   if (!tpl) return null;
 
   const setField = (f: keyof IWorkoutTemplate, v: string) => setTpl(t => t ? { ...t, [f]: v } : t);
@@ -1219,71 +1164,15 @@ function TemplateEditorDrawer({ open, initial, saving, library, onLibraryRefresh
     if (!tpl.TemplateName.trim()) { toast.error("Template name required"); return; }
     if (tpl.Exercises.length === 0) { toast.error("Add at least one exercise"); return; }
     for (const ex of tpl.Exercises) if (!ex.ExerciseName.trim()) { toast.error("All exercises need a name"); return; }
-    onSave(tpl);
+    onSave({...tpl,Exercises:tpl.Exercises.map((ex,SortOrder)=>({...ex,SortOrder}))});
   };
 
   return (
-    <Drawer open={open} onOpenChange={v => { if (!v) onClose(); }}>
-      <DrawerContent className="wp-form wp-drawer bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-700 max-h-[90vh]">
-        <div className="flex items-center justify-between px-5 pb-3">
-          <h2 className="text-base font-bold text-gray-900 dark:text-white">
-            {tpl.IdTemplate ? "Edit Template" : "New Template"}
-          </h2>
-          <button onClick={onClose} className="p-1.5 text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
-        </div>
-        <div className="overflow-y-auto px-5 space-y-3 pb-6">
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Template Name *</label>
-            <Input placeholder="e.g. Upper Body A" value={tpl.TemplateName} onChange={e => setField("TemplateName", e.target.value)} />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Category</label>
-            <select value={tpl.Category ?? ""}
-              onChange={e => setField("Category", e.target.value)}
-              className="w-full h-9 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-md px-2 text-gray-800 dark:text-gray-200">
-              <option value="">— Select category —</option>
-              {TEMPLATE_CATEGORIES.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-gray-600 dark:text-gray-400 block mb-1">Notes</label>
-            <Input aria-label="Template notes" placeholder="Focus, equipment or coaching cues" value={tpl.Notes ?? ""} onChange={e => setField("Notes", e.target.value)} />
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-semibold text-gray-600 dark:text-gray-400">
-                Exercises <span className="text-gray-400">({tpl.Exercises.length})</span>
-              </label>
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => setBrowserOpen(true)}
-                  className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-full transition-colors">
-                  <BookOpen className="h-3 w-3" /> Browse Library
-                </button>
-                <button onClick={addEx}
-                  className="flex items-center gap-1 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-700 bg-gray-100 dark:bg-gray-700 px-3 py-1.5 rounded-full transition-colors">
-                  <Plus className="h-3 w-3" /> Custom
-                </button>
-              </div>
-            </div>
-            <div className="space-y-2">
-              {tpl.Exercises.length === 0 ? (
-                <button onClick={() => library.length > 0 ? setBrowserOpen(true) : addEx()}
-                  className="w-full py-8 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-600 text-gray-400 hover:border-blue-300 hover:text-blue-500 flex flex-col items-center gap-2 transition-colors">
-                  <Plus className="h-6 w-6" />
-                  <span className="text-sm">{library.length > 0 ? "Add exercises from your library" : "Add your first exercise"}</span>
-                </button>
-              ) : tpl.Exercises.map((ex, i) => (
-                <ExerciseEditorRow key={i} ex={exAsIExercise(ex)} index={i} library={library} onChange={changeEx} onRemove={removeEx} />
-              ))}
-            </div>
-          </div>
-          <button onClick={handleSave} disabled={saving}
-            className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
-            {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Check className="h-4 w-4" strokeWidth={3} /> Save Template</>}
-          </button>
-        </div>
-      </DrawerContent>
-      <ExerciseBrowserDialog
+    <Dialog open={open} onOpenChange={v=>{if(!v && !saving) browserOpen ? setBrowserOpen(false) : onClose()}}>
+      <DialogContent className="cp-editor we-dialog" aria-describedby={undefined} onInteractOutside={e=>e.preventDefault()} onOpenAutoFocus={e=>e.preventDefault()}>
+        <DialogTitle className="sr-only">{browserOpen?"Choose exercises":"Template editor"}</DialogTitle>
+      {browserOpen ? (
+      <ExercisePicker
         open={browserOpen}
         library={library}
         baseSortOrder={tpl.Exercises.length}
@@ -1291,25 +1180,55 @@ function TemplateEditorDrawer({ open, initial, saving, library, onLibraryRefresh
         onConfirm={addExFromLibrary}
         onLibraryRefresh={onLibraryRefresh}
       />
-    </Drawer>
+      ) : <>
+        <div className="cw-heading">
+          <i><LayoutGrid/></i><div><small>Reusable routine</small><h2>{tpl.IdTemplate?"Edit template":"New template"}</h2></div>
+          <button aria-label="Close template" disabled={saving} onClick={onClose}><X size={20}/></button>
+        </div>
+        <div className="cw-body">
+          <section>
+            <div className="cw-fields">
+              <label>Template name<Input placeholder="e.g. Upper Body A" value={tpl.TemplateName} onChange={e=>setField("TemplateName",e.target.value)}/></label>
+              <label>Category<select value={tpl.Category??""} onChange={e=>setField("Category",e.target.value)}>
+                <option value="">Optional</option>{TEMPLATE_CATEGORIES.map(c=><option key={c}>{c}</option>)}
+              </select></label>
+            </div>
+            <details className="wd-more"><summary>Coach notes</summary>
+              <textarea aria-label="Template notes" value={tpl.Notes??""} onChange={e=>setField("Notes",e.target.value)}/>
+            </details>
+          </section>
+          <section>
+            <h3>Exercises <span>{tpl.Exercises.length}</span></h3>
+            <div className="space-y-2">{tpl.Exercises.map((ex,i)=>
+              <ExerciseEditorRow key={i} ex={exAsIExercise(ex)} index={i} library={library} onChange={changeEx} onRemove={removeEx}/>)}</div>
+            <ExerciseActions browse={()=>setBrowserOpen(true)} custom={addEx}/>
+          </section>
+        </div>
+        <div className="cw-footer">
+          <button className="cp-save w-full h-12 rounded-xl font-bold" disabled={saving} onClick={handleSave}>{saving?"Saving…":"Save template"}</button>
+        </div>
+      </>}
+      </DialogContent>
+    </Dialog>
   );
 }
 
 // ── Template Manager ──────────────────────────────────────────────
 
-function TemplateManager({ templates, library, onRefresh, onLibraryRefresh }: {
+function TemplateManager({ templates, library, onRefresh, onLibraryRefresh, startNew=false, finish }: {
+  startNew?:boolean; finish:()=>void;
   templates: IWorkoutTemplate[];
   library: IExerciseLibraryItem[];
   onRefresh: () => void;
   onLibraryRefresh: () => void;
 }) {
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editing, setEditing] = useState<IWorkoutTemplate | null>(null);
+  const [editorOpen, setEditorOpen] = useState(startNew);
+  const [editing, setEditing] = useState<IWorkoutTemplate | null>(()=>startNew?createBlankTemplate():null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
   const createMut = useMutation({
     mutationFn: createWorkoutTemplate,
-    onSuccess: () => { toast.success("Template created"); onRefresh(); setEditorOpen(false); },
+    onSuccess: () => { toast.success("Template created"); onRefresh(); setEditorOpen(false); if(startNew) finish(); },
     onError: () => toast.error("Failed to create"),
   });
   const updateMut = useMutation({
@@ -1412,13 +1331,13 @@ function TemplateManager({ templates, library, onRefresh, onLibraryRefresh }: {
         ))}
       </div>
 
-      <TemplateEditorDrawer
+      <TemplateEditor
         open={editorOpen}
         initial={editing}
         saving={saving}
         library={library}
         onLibraryRefresh={onLibraryRefresh}
-        onClose={() => setEditorOpen(false)}
+        onClose={() => {setEditorOpen(false);if(startNew) finish()}}
         onSave={t => t.IdTemplate ? updateMut.mutate(t) : createMut.mutate(t)}
       />
     </>
@@ -1427,9 +1346,34 @@ function TemplateManager({ templates, library, onRefresh, onLibraryRefresh }: {
 
 // ── Day Assign Drawer ─────────────────────────────────────────────
 
-function DayAssignDrawer({ open, date, existingWorkouts, saving, templates, selectedClient, onClose, onAddFromTemplate, onRemove, onBulkAssigned }: {
+function workoutCopy(tpl:IWorkoutTemplate,selectedClient:number,selectedDate:string):IWorkout {
+    return {
+      WorkoutName: tpl.TemplateName,
+      Notes: tpl.Notes,
+      IdUser: selectedClient,
+      ScheduledDate: selectedDate,
+      Status: 'Planned',
+      Exercises: tpl.Exercises.map((ex, i) => ({
+        ExerciseName: ex.ExerciseName,
+        VideoUrl: ex.VideoUrl,
+        Sets: ex.Sets,
+        TargetReps: ex.TargetReps,
+        TargetWeight: ex.TargetWeight,
+        WeightUnit: ex.WeightUnit,
+        RestSeconds: ex.RestSeconds,
+        Notes: ex.Notes,
+        MuscleGroup: ex.MuscleGroup,
+        SecondaryMuscles: ex.SecondaryMuscles,
+        ProgressionPolicy: ex.ProgressionPolicy,
+        SortOrder: i,
+      })),
+    };
+}
+
+function DayAssignDrawer({ open, date, existingWorkouts, saving, templates, selectedClient, onClose, onCustomize, onAddFromTemplate, onRemove, onBulkAssigned }: {
   open: boolean; date: string; existingWorkouts: IWorkout[];
   saving: boolean; templates: IWorkoutTemplate[]; selectedClient: number; onClose: () => void;
+  onCustomize: (template:IWorkoutTemplate,date:string)=>void;
   onAddFromTemplate: (template: IWorkoutTemplate) => void;
   onRemove: (id: number) => void;
   onBulkAssigned: () => void;
@@ -1482,10 +1426,10 @@ function DayAssignDrawer({ open, date, existingWorkouts, saving, templates, sele
   const previewDates = rangeMode ? computeRangeDates() : [];
 
   const handleAddSelected = () => {
-    templates
-      .filter(tpl => tpl.IdTemplate != null && selectedIds.has(tpl.IdTemplate))
-      .forEach(tpl => onAddFromTemplate(tpl));
+    const selected = templates.filter(tpl=>tpl.IdTemplate != null && selectedIds.has(tpl.IdTemplate));
     onClose();
+    if (selected.length===1) onCustomize(selected[0],date);
+    else selected.forEach(onAddFromTemplate);
   };
 
   const handleAssignRange = async () => {
@@ -1675,7 +1619,7 @@ function DayAssignDrawer({ open, date, existingWorkouts, saving, templates, sele
                 disabled={saving || selectedIds.size === 0}
                 className="w-full h-11 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors">
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                {selectedIds.size > 0 ? `Add ${selectedIds.size} workout${selectedIds.size > 1 ? 's' : ''}` : 'Select workouts to add'}
+                {selectedIds.size === 1 ? "Use & customize" : selectedIds.size > 0 ? `Assign ${selectedIds.size} workout${selectedIds.size > 1 ? 's' : ''}` : 'Select workouts to add'}
               </button>
             )}
           </div>
@@ -1783,28 +1727,47 @@ function CopyWeekDialog({ open, weekStart, dayWorkouts, selectedClient, onClose,
 
 const DAY_LABELS_PLANNER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-function WeeklyPlannerTab({ selectedClient, library, date }: {
+function WorkoutCalendar({ selectedClient, date, onCustomize, edit, month, selectDate }: {
+  month:boolean; selectDate:(value:string)=>void;
+  edit:(w:IWorkout)=>void;
+  onCustomize:(tpl:IWorkoutTemplate,date:string)=>void;
   date:string;
   selectedClient: number | null;
-  library: IExerciseLibraryItem[];
 }) {
-  const [plannerWeek, setPlannerWeek] = useState(()=>ddmmyyyy(moment(date,'DD-MM-YYYY').startOf('isoWeek')));
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignDate, setAssignDate] = useState('');
   const [copyOpen, setCopyOpen] = useState(false);
 
-  const weekDays = buildWeek(plannerWeek);
-  const weekLabel = `${moment(weekDays[0], 'DD-MM-YYYY').format('D MMM')} – ${moment(weekDays[6], 'DD-MM-YYYY').format('D MMM YYYY')}`;
-  const shiftWeek = (dir: -1 | 1) => setPlannerWeek(ddmmyyyy(moment(plannerWeek, 'DD-MM-YYYY').add(dir * 7, 'days')));
-
-  const weekQueries = useQueries({
-    queries: weekDays.map(date => ({
-      queryKey: ['workouts', selectedClient, date],
-      queryFn: () => getWorkoutsForClient({ IdUser: selectedClient!, ScheduledDate: date }),
-      enabled: !!selectedClient,
-      staleTime: 30_000,
-    })),
+  const cursor=moment(date,"DD-MM-YYYY");
+  const first=cursor.clone().startOf("month");
+  const days=month ? Array.from({length:cursor.daysInMonth()},(_,i)=>ddmmyyyy(first.clone().add(i,"days"))) : buildWeek(date);
+  const offset=month ? first.isoWeekday()-1 : 0;
+  const period=month?"month":"week";
+  const label=month ? cursor.format("MMMM YYYY") :
+    moment(days[0],"DD-MM-YYYY").format("D MMM")+" – "+moment(days[6],"DD-MM-YYYY").format("D MMM YYYY");
+  const shift=(delta:number)=>selectDate(ddmmyyyy(cursor.clone().add(delta,period)));
+  const schedule=useQuery({
+    queryKey:["workouts",selectedClient,"calendar"],
+    queryFn:async()=>{
+      const res=await getWorkoutsForClient({IdUser:selectedClient!});
+      if(!Array.isArray(res.data?.data)) throw Error("Schedule unavailable");
+      return res.data.data as IWorkout[];
+    },
+    enabled:!!selectedClient,
+    staleTime:30000,
   });
+  const grouped=React.useMemo(()=>{
+    const groups=new Map<string,IWorkout[]>();
+    for(const workout of schedule.data??[]){
+      const key=workout.ScheduledDate;
+      const group=groups.get(key)??[];
+      group.push(workout);
+      groups.set(key,group);
+    }
+    return groups;
+  },[schedule.data]);
+  const dayWorkouts=days.map(day=>grouped.get(day)??[]);
+  const sessions=dayWorkouts.flat();
 
   const { data: templatesRes, refetch: refetchTemplates } = useQuery({
     queryKey: ['workout-templates'],
@@ -1813,10 +1776,7 @@ function WeeklyPlannerTab({ selectedClient, library, date }: {
   });
   const templates: IWorkoutTemplate[] = (templatesRes as any)?.data?.data ?? [];
 
-  const dayWorkouts: IWorkout[][] = weekQueries.map(q => (q.data as any)?.data?.data ?? []);
-  const isLoadingWeek = weekQueries.some(q => q.isFetching && !q.data);
-
-  const invalidateWeek = () => weekQueries.forEach(q => q.refetch());
+  const invalidateWeek=()=>queryClient.invalidateQueries({queryKey:["workouts",selectedClient]});
 
   const createMut = useMutation({
     mutationFn: createWorkout,
@@ -1854,8 +1814,7 @@ function WeeklyPlannerTab({ selectedClient, library, date }: {
   // Keep refetchTemplates available (used to refresh template data if needed)
   void refetchTemplates;
 
-  const assignDayIdx = weekDays.indexOf(assignDate);
-  const assignDayWorkouts = assignDayIdx >= 0 ? dayWorkouts[assignDayIdx] : [];
+  const assignDayWorkouts=grouped.get(assignDate)??[];
 
   if (!selectedClient) {
     return (
@@ -1870,72 +1829,50 @@ function WeeklyPlannerTab({ selectedClient, library, date }: {
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between bg-white dark:bg-gray-800 rounded-xl px-3 py-2.5 border border-gray-100 dark:border-gray-700">
-        <button onClick={() => shiftWeek(-1)} className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{weekLabel}</span>
-        <button onClick={() => shiftWeek(1)} className="p-1.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
-
-      <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
-        {isLoadingWeek ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+    <div className="wc-board" data-month={month}>
+      <header>
+        <button aria-label={"Previous "+period} onClick={()=>shift(-1)}><ChevronLeft size={20}/></button>
+        <h2 aria-live="polite">{label}</h2>
+        <button aria-label={"Next "+period} onClick={()=>shift(1)}><ChevronRight size={20}/></button>
+        <button className="wc-today" onClick={()=>selectDate(ddmmyyyy(moment()))}>Today</button>
+      </header>
+      {schedule.isLoading?<p role="status">Loading schedule…</p>:schedule.isError?
+        <button className="wd-link" onClick={()=>schedule.refetch()}>Unable to load schedule. Retry</button>:<>
+        <div className="wc-grid" aria-label={label}>
+          {DAY_LABELS_PLANNER.map(name=><strong key={name}>{name}</strong>)}
+          {Array.from({length:offset},(_,i)=><i key={"before"+i}/>)}
+          {days.map((day,i)=>{
+            const stamp=moment(day,"DD-MM-YYYY");
+            const full=stamp.format("dddd, D MMMM YYYY");
+            return <article key={day} data-selected={day===date} data-today={isToday(day)}>
+              <button className="wc-number" aria-label={full} aria-pressed={day===date} onClick={()=>selectDate(day)}>
+                <span>{stamp.date()}</span>
+              </button>
+              {dayWorkouts[i].map(w=><button key={w.IdWorkout} className="wc-event" data-status={w.Status}
+                title={w.WorkoutName+" · "+w.Status} onClick={()=>{selectDate(day);edit(w)}}>
+                {w.WorkoutName}
+              </button>)}
+              <button className="wc-add" aria-label={"Add workout on "+full} onClick={()=>{selectDate(day);edit(createBlankWorkout(selectedClient,day))}}><Plus size={15}/></button>
+            </article>
+          })}
+          {Array.from({length:(7-(offset+days.length)%7)%7},(_,i)=><i key={"after"+i}/>)}
+        </div>
+        <div className="wc-summary">
+          <span>{sessions.length} sessions · {dayWorkouts.filter(d=>d.length).length} training days</span>
+          <span className="wc-key"><b>Planned</b><b>Completed</b><b>Missed</b></span>
+        </div>
+        <section className="wc-detail">
+          <div className="wc-tools">
+            <h3>{cursor.format("ddd, D MMM")}</h3>
+            <button onClick={()=>edit(createBlankWorkout(selectedClient,date))}><Plus size={15}/>Add workout</button>
+            {(templates.length>0 || grouped.has(date)) && <button onClick={()=>{setAssignDate(date);setAssignOpen(true)}}>{templates.length?"Templates":"Manage"}</button>}
           </div>
-        ) : weekDays.map((date, i) => {
-          const dws = dayWorkouts[i];
-          const isWeekend = i >= 5;
-          const todayDay = isToday(date);
-
-          return (
-            <div key={date} className={`flex items-center gap-3 px-4 py-3 border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${
-              todayDay ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
-            }`}>
-              <div className="w-12 flex-shrink-0">
-                <p className={`text-xs font-bold ${isWeekend ? 'text-gray-400' : 'text-gray-600 dark:text-gray-300'}`}>
-                  {DAY_LABELS_PLANNER[i]}
-                </p>
-                <p className={`text-[11px] ${todayDay ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-gray-400'}`}>
-                  {moment(date, 'DD-MM-YYYY').format('D MMM')}
-                </p>
-              </div>
-
-              <button
-                className="flex-1 flex flex-wrap gap-1.5 min-w-0 text-left"
-                onClick={() => { setAssignDate(date); setAssignOpen(true); }}>
-                {dws.length > 0 ? (
-                  dws.map(w => (
-                    <span key={w.IdWorkout}
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        TYPE_COLORS[w.WorkoutName] ?? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                      }`}>
-                      {w.WorkoutName}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-xs text-gray-300 dark:text-gray-600 italic">Tap to assign</span>
-                )}
-              </button>
-
-              <button
-                onClick={() => { setAssignDate(date); setAssignOpen(true); }}
-                className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors">
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          );
-        })}
-      </Card>
-
-      <button
-        onClick={() => setCopyOpen(true)}
-        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:border-blue-300 hover:text-blue-600 dark:hover:border-blue-700 dark:hover:text-blue-400 transition-colors">
-        <Copy className="h-4 w-4" /> Copy to Future Weeks
-      </button>
+          {(grouped.get(date)??[]).map(w=><button className="wc-row" key={w.IdWorkout} onClick={()=>edit(w)}>
+            <span>{w.WorkoutName}<small>{w.Exercises?.length??0} exercises · {w.Status}</small></span><Pencil size={15}/>
+          </button>)}
+        </section>
+        {!month && sessions.length>0 && <button className="wc-copy" onClick={()=>setCopyOpen(true)}><Copy size={16}/>Copy to future weeks</button>}
+      </>}
 
       <DayAssignDrawer
         open={assignOpen}
@@ -1945,6 +1882,7 @@ function WeeklyPlannerTab({ selectedClient, library, date }: {
         templates={templates}
         selectedClient={selectedClient!}
         onClose={() => setAssignOpen(false)}
+        onCustomize={onCustomize}
         onAddFromTemplate={handleAddFromTemplate}
         onRemove={id => deleteMut.mutate({ IdWorkout: id })}
         onBulkAssigned={invalidateWeek}
@@ -1952,7 +1890,7 @@ function WeeklyPlannerTab({ selectedClient, library, date }: {
       {copyOpen && (
         <CopyWeekDialog
           open={copyOpen}
-          weekStart={plannerWeek}
+          weekStart={days[0]}
           dayWorkouts={dayWorkouts}
           selectedClient={selectedClient}
           onClose={() => setCopyOpen(false)}
@@ -2015,7 +1953,8 @@ export default function AdminWorkoutPlanPage() {
   const {user}=useAuth();
   useEffect(() => { setBaseUrl(BASE_URL); }, []);
 
-  const [clientView,setClientView]=useState<"workouts"|"weekly"|"progress">("workouts");
+  const [clientView,setClientView]=useState<"workouts"|"weekly"|"monthly"|"progress">("workouts");
+  const [newTemplate,setNewTemplate]=useState(false);
   const [resource,setResource]=useState<"templates"|"library"|null>(null);
   const pageTab=resource??clientView;
   const [selectedClient, setSelectedClient] = useState<number|null>(null);
@@ -2052,7 +1991,7 @@ export default function AdminWorkoutPlanPage() {
   });
   const library: IExerciseLibraryItem[] = libraryRes?.data?.data ?? [];
 
-  const { data: templatesRes, refetch: refetchTemplates } = useQuery({
+  const { data: templatesRes, refetch: refetchTemplates, isLoading: loadingTemplates, isError: templateError } = useQuery({
     queryKey: ["workout-templates"],
     queryFn: () => getWorkoutTemplates(),
     staleTime: 300_000,
@@ -2099,7 +2038,7 @@ export default function AdminWorkoutPlanPage() {
     queryClient.invalidateQueries({ queryKey: ["workout-set-logs-admin", selectedClient] });
   };
 
-  const createMut     = useMutation({ mutationFn: createWorkout,     onSuccess: () => { toast.success("Workout created!"); invalidate(); setEditorOpen(false); }, onError: () => toast.error("Failed to create") });
+  const createMut     = useMutation({ mutationFn: createWorkout,     onSuccess: () => { toast.success("Workout created!"); setPickerOpen(false); invalidate(); setEditorOpen(false); }, onError: () => toast.error("Failed to create") });
   const updateMut     = useMutation({ mutationFn: updateWorkout,     onSuccess: () => { toast.success("Updated!");          invalidate(); setEditorOpen(false); }, onError: () => toast.error("Failed to update") });
   const deleteMut     = useMutation({ mutationFn: deleteWorkout,     onSuccess: () => { toast.success("Deleted — find it in Recently Deleted if that was a mistake"); invalidate(); }, onError: (error: Error) => toast.error(error.message || "Failed to delete") });
   const restoreMut    = useMutation({
@@ -2112,26 +2051,24 @@ export default function AdminWorkoutPlanPage() {
   const rescheduleMut = useMutation({ mutationFn: rescheduleWorkout, onSuccess: () => { toast.success("Rescheduled!");      invalidate(); setRescheduleOpen(false); }, onError: (error: Error) => toast.error(error.message || "Failed to reschedule") });
 
   const handleSave    = (w: IWorkout) => w.IdWorkout ? updateMut.mutate(w) : createMut.mutate(w);
-  const handleAddFromTemplate = (tpl: IWorkoutTemplate) => {
+  const [pickerOpen,setPickerOpen] = useState(false);
+  const [search,setSearch] = useState("");
+  useEffect(()=>{
+    setPickerOpen(false);
+    setSearch("");
+  },[selectedClient,selectedDate]);
+  const showPicker = !workouts.length || !!pickerOpen;
+  const matches = templates.filter(t=>[t.TemplateName,t.Category,...t.Exercises.flatMap(e=>[e.ExerciseName,e.MuscleGroup])]
+    .join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  const customize = (tpl:IWorkoutTemplate,date:string) => {
     if (!selectedClient) return;
-    createMut.mutate({
-      WorkoutName: tpl.TemplateName,
-      IdUser: selectedClient,
-      ScheduledDate: selectedDate,
-      Status: 'Planned',
-      Exercises: tpl.Exercises.map((ex, i) => ({
-        ExerciseName: ex.ExerciseName,
-        VideoUrl: ex.VideoUrl,
-        Sets: ex.Sets,
-        TargetReps: ex.TargetReps,
-        TargetWeight: ex.TargetWeight,
-        WeightUnit: ex.WeightUnit,
-        RestSeconds: ex.RestSeconds,
-        Notes: ex.Notes,
-        MuscleGroup: ex.MuscleGroup,
-        SortOrder: i,
-      })),
-    });
+    setEditingWorkout(workoutCopy(tpl,selectedClient,date));
+    setEditorOpen(true);
+  };
+  const startBlank = () => {
+    if (!selectedClient) return;
+    setEditingWorkout(createBlankWorkout(selectedClient,selectedDate));
+    setEditorOpen(true);
   };
   const handleDelete  = (w: IWorkout) => {
     const hasLogs = allSetLogs.some(l => l.IdWorkout === w.IdWorkout);
@@ -2169,27 +2106,16 @@ export default function AdminWorkoutPlanPage() {
         </div>:selectedClient&&<div className="wp-switch" role="group" aria-label="Client workouts">
           <button aria-pressed={clientView==="workouts"} onClick={()=>setClientView("workouts")}><Dumbbell/>Day</button>
           <button aria-pressed={clientView==="weekly"} onClick={()=>setClientView("weekly")}><CalendarDays/>Week</button>
+          <button aria-pressed={clientView==="monthly"} onClick={()=>setClientView("monthly")}><CalendarDays/>Month</button>
           <button aria-pressed={clientView==="progress"} onClick={()=>setClientView("progress")}><BarChart2/>Progress</button>
         </div>}
-        {pageTab==="workouts" && selectedClient && (<>
-            <div className="flex items-center justify-between mt-2">
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
-                onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}>
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="text-sm font-semibold text-white">
-                {moment(selectedDate,"DD-MM-YYYY").format("ddd, D MMM YYYY")}
-                {isToday(selectedDate) && <Badge className="ml-2 text-[10px] h-4 bg-white/20 text-white border-0">Today</Badge>}
-              </span>
-              <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-white hover:bg-white/20"
-                onClick={() => setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").add(1,"day")))}>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-
-            <WeekStrip selected={selectedDate} onSelect={setSelectedDate} />
-          </>
-        )}
+        {pageTab==="workouts" && selectedClient && <div className="wd-date">
+          <button aria-label="Previous day" onClick={()=>setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").subtract(1,"day")))}><ChevronLeft size={18}/></button>
+          <label><CalendarDays size={16}/>{isToday(selectedDate)?"Today · ":""}{moment(selectedDate,"DD-MM-YYYY").format("ddd, D MMM YYYY")}
+            <input aria-label="Workout date" type="date" value={fmtToDateInput(selectedDate)} onClick={e=>e.currentTarget.showPicker?.()} onChange={e=>{if(e.target.value)setSelectedDate(dateInputToFmt(e.target.value))}}/>
+          </label>
+          <button aria-label="Next day" onClick={()=>setSelectedDate(ddmmyyyy(moment(selectedDate,"DD-MM-YYYY").add(1,"day")))}><ChevronRight size={18}/></button>
+        </div>}
       </header>
 
       {/* ── Content ───────────────────────────────────────────── */}
@@ -2197,7 +2123,7 @@ export default function AdminWorkoutPlanPage() {
 
         {/* ── Templates Tab ────────────────────────────────────── */}
         {pageTab === "templates" && (
-          <TemplateManager templates={templates} library={library} onRefresh={() => refetchTemplates()} onLibraryRefresh={() => refetchLibrary()} />
+          <TemplateManager startNew={newTemplate} finish={()=>{setNewTemplate(false);setResource(null);setPickerOpen(true)}} templates={templates} library={library} onRefresh={() => refetchTemplates()} onLibraryRefresh={() => refetchLibrary()} />
         )}
 
         {/* ── Library Tab ──────────────────────────────────────── */}
@@ -2211,7 +2137,7 @@ export default function AdminWorkoutPlanPage() {
             <p>{pageTab==="progress"?"Review training volume and strength trends.":pageTab==="weekly"?"Assign several sessions or copy a training week.":"Create a session, use a template or plan the week."}</p>
             <ClientDirectory clients={clients} loading={clientsLoading} error={clientsError} retry={()=>reloadClients()} onPick={setSelectedClient}/>
           </div>}
-        {pageTab==="weekly" && selectedClient && <WeeklyPlannerTab date={selectedDate} key={selectedClient} selectedClient={selectedClient} library={library}/>}
+        {(pageTab==="weekly"||pageTab==="monthly") && selectedClient && <WorkoutCalendar month={pageTab==="monthly"} selectDate={setSelectedDate} edit={w=>{setEditingWorkout(w);setEditorOpen(true)}} onCustomize={customize} date={selectedDate} key={selectedClient} selectedClient={selectedClient}/>}
         {pageTab==="progress" && selectedClient && <WorkoutProgressCharts key={selectedClient} idUser={selectedClient} isAdmin/>}
         {pageTab === "workouts" && (
           <>
@@ -2228,15 +2154,44 @@ export default function AdminWorkoutPlanPage() {
             )}
 
             {selectedClient && !workoutsLoading && !isError && (
-              <section className="cp-summary">
-                <small>{moment(selectedDate,"DD-MM-YYYY").format("dddd, D MMMM")}</small>
-                <h2>{workouts.length ? workouts.length+" session"+(workouts.length===1?"":"s") : "Plan a workout"}</h2>
-                <p>{workouts.length ? doneEx+" of "+totalEx+" exercises completed" : "No sessions scheduled. Start fresh or reuse a routine."}</p>
-                <div className="cp-actions">
-                  <button onClick={()=>{setEditingWorkout(createBlankWorkout(selectedClient,selectedDate));setEditorOpen(true)}}><Plus size={16}/>New workout</button>
-                  <button onClick={()=>setTemplateDrawerOpen(true)}><LayoutGrid size={15}/>Use template</button>
-                </div>
-              </section>
+              <>
+                <section className="wd-plan">
+                  <div className="wd-top">
+                    <div>
+                      <h2>{workouts.length ? workouts.length+" scheduled session"+(workouts.length===1?"":"s") : "Plan a workout"}</h2>
+                      <p>{workouts.length ? doneEx+" of "+totalEx+" exercises completed" :
+                        templates.length ? "Choose a routine below, then adjust the exercises before saving." : "Choose exercises from the library or add your own."}</p>
+                    </div>
+                    {workouts.length>0 && templates.length>0 ?
+                      <button className="wd-primary" onClick={()=>setPickerOpen(!showPicker)} aria-expanded={showPicker}>{showPicker?"Cancel":"Add workout"}</button> :
+                      <button className={templates.length?"wd-link":"wd-primary"} onClick={startBlank}><Plus size={17}/>{templates.length?"Start from scratch":"Create workout"}</button>}
+                  </div>
+                  {loadingTemplates ? <p>Loading templates…</p> : templateError ?
+                    <button className="wd-link" onClick={()=>refetchTemplates()}>Retry loading templates</button> :
+                    !templates.length ? <button className="wd-link" onClick={()=>{setNewTemplate(true);setResource("templates")}}><LayoutGrid size={16}/>Create a reusable template</button> :
+                    showPicker && <>
+                      <div className="wd-tools"><h3>Choose a template</h3>
+                        {!!workouts.length && <button className="wd-link" onClick={startBlank}>Start from scratch</button>}
+                      </div>
+                      <Input type="search" aria-label="Search workout templates" placeholder="Search routines, exercises or muscles" value={search} onChange={e=>setSearch(e.target.value)}/>
+                      <div className="mp-results">
+                        {!matches.length && <p>No matching templates. Try another exercise or name.</p>}
+                        {matches.map(t=><article key={t.IdTemplate}>
+                          <span>{t.Category || "Workout"}</span>
+                          <h3>{t.TemplateName}</h3>
+                          <p>{t.Exercises.length} exercises · {t.Exercises.reduce((total,e)=>total+Number(e.Sets||0),0)} sets</p>
+                          <details><summary>Preview exercises</summary>
+                            {t.Exercises.map((e,i)=><p key={i}><strong>{e.ExerciseName}</strong> · {e.Sets} sets{e.TargetReps ? " × "+e.TargetReps+" reps":""}{e.TargetWeight ? " · "+e.TargetWeight+" "+(e.WeightUnit||""):""}</p>)}
+                          </details>
+                          <button disabled={!t.Exercises.length} onClick={()=>customize(t,selectedDate)}>Use &amp; customize</button>
+                        </article>)}
+                      </div>
+                    </>}
+                  {templates.length>0 && <div className="wd-tools">
+                    <button className="wd-link" onClick={()=>setTemplateDrawerOpen(true)}><CalendarDays size={16}/>Schedule multiple workouts</button>
+                  </div>}
+                </section>
+              </>
             )}
 
             {!workoutsLoading && workouts.map(w => (
@@ -2263,11 +2218,12 @@ export default function AdminWorkoutPlanPage() {
         templates={templates}
         selectedClient={selectedClient!}
         onClose={() => setTemplateDrawerOpen(false)}
-        onAddFromTemplate={handleAddFromTemplate}
+        onCustomize={customize}
+        onAddFromTemplate={tpl=>createMut.mutate(workoutCopy(tpl,selectedClient!,selectedDate))}
         onRemove={id => deleteMut.mutate({ IdWorkout: id })}
         onBulkAssigned={invalidate}
       />
-      <WorkoutEditorDrawer clientName={clients.filter(c=>c.IdUser===selectedClient).map(c=>[c.FirstName,c.LastName].filter(Boolean).join(" ")).join("")} open={editorOpen} initial={editingWorkout} saving={saving}
+      <WorkoutEditor clientName={clients.filter(c=>c.IdUser===selectedClient).map(c=>[c.FirstName,c.LastName].filter(Boolean).join(" ")).join("")} open={editorOpen} initial={editingWorkout} saving={saving}
         library={library} onLibraryRefresh={() => refetchLibrary()}
         onClose={() => setEditorOpen(false)} onSave={handleSave} />
       <RescheduleDialog open={rescheduleOpen} workout={reschedulingWorkout} saving={rescheduleMut.isPending}

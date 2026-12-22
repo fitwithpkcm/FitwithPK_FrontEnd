@@ -850,13 +850,12 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
 // ─────────────────────────────────────────────────────────────────
 
 function TemplatesDialog({
-  open, templates, canApply, applying, saving, foodDb, foodDbLoading, foodDbError,
+  open, templates, canApply, saving, foodDb, foodDbLoading, foodDbError,
   onClose, onCreate, onUpdate, onDelete, onApply,
 }: {
   open: boolean;
   templates: IMealPlanTemplate[];
   canApply: boolean;
-  applying: boolean;
   saving: boolean;
   foodDb: IFoodAlternative[];
   foodDbLoading: boolean;
@@ -908,11 +907,12 @@ function TemplatesDialog({
           {mode === "list" ? (
             <>
               <DialogHeader className="px-5 pt-5 pb-2">
-                <DialogTitle>Meal Plan Templates</DialogTitle>
+                <DialogTitle>Template library</DialogTitle>
+                <p className="text-xs text-slate-600">Editing a template changes the original for future plans.</p>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-3">
                 <button onClick={() => openEditor(createBlankMealTemplate())}
-                  className="w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm transition-colors shadow-sm">
+                  className="w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-teal-800 hover:bg-teal-900 text-white font-bold text-sm transition-colors shadow-sm">
                   <Plus className="h-4 w-4" /> New Template
                 </button>
 
@@ -935,14 +935,14 @@ function TemplatesDialog({
                                 {t.Category ? `${t.Category} · ` : ""}{totalFoods} food{totalFoods !== 1 ? "s" : ""}
                               </p>
                             </div>
-                            <button onClick={() => setExpandedId(expandedId === t.IdTemplate ? null : t.IdTemplate ?? null)}
+                            <button aria-label="Preview meals" onClick={() => setExpandedId(expandedId === t.IdTemplate ? null : t.IdTemplate ?? null)}
                               className="p-1.5 text-gray-400 hover:text-gray-600 transition-colors">
                               {expandedId === t.IdTemplate ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                             </button>
-                            <button onClick={() => openEditor(t)} className="p-1.5 text-gray-400 hover:text-blue-500 transition-colors">
+                            <button aria-label="Edit original template" title="Edit original template" onClick={() => openEditor(t)} className="p-1.5 text-gray-400 hover:text-blue-500 transition-colors">
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
-                            <button onClick={() => { if (confirm(`Delete "${t.TemplateName}"?`)) onDelete(t); }}
+                            <button aria-label="Delete template" onClick={() => { if (confirm(`Delete "${t.TemplateName}"?`)) onDelete(t); }}
                               className="p-1.5 text-gray-300 hover:text-red-500 transition-colors">
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -964,10 +964,10 @@ function TemplatesDialog({
                           {canApply && (
                             <button
                               onClick={() => onApply(t)}
-                              disabled={applying}
+                              disabled={!totalFoods}
                               className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-bold text-orange-600 bg-orange-50 hover:bg-orange-100 border-t border-orange-100 transition-colors disabled:opacity-50"
                             >
-                              <Check className="h-3.5 w-3.5" /> Use for selected client &amp; date
+                              <Check className="h-3.5 w-3.5" /> Use editable copy
                             </button>
                           )}
                         </div>
@@ -1126,6 +1126,16 @@ export default function AdminMealPlanPage() {
   const [plan,      setPlan]      = useState<IMealPlan | null>(null);
   const [isNewPlan, setIsNewPlan] = useState(true);
   const [viewMode,  setViewMode]  = useState(false);
+  const editor = useRef<HTMLElement>(null);
+  const [choosing,setChoosing] = useState<boolean | null>(null);
+  const [revision,setRevision] = useState(0);
+  const [filter,setFilter] = useState("");
+  useEffect(()=>{
+    setChoosing(null);
+    setFilter("");
+    setSettingsOpen(false);
+    editor.current?.scrollTo(0,0);
+  },[selectedUserId,selectedDate]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [extraFoodPreviewImage, setExtraFoodPreviewImage] = useState<string | null>(null);
 
@@ -1190,7 +1200,7 @@ export default function AdminMealPlanPage() {
   });
 
   // ── meal plan templates (coach-defined, client-independent) ───
-  const { data: templates = [], refetch: refetchTemplates, isError: templateError } = useQuery<IMealPlanTemplate[]>({
+  const { data: templates = [], isLoading: loadingTemplates, refetch: refetchTemplates, isError: templateError } = useQuery<IMealPlanTemplate[]>({
     queryKey: ["meal-plan-templates", user?.info?.EmailID],
     queryFn: async () => {
       const res = await getMealPlanTemplates() as {data:{data:IMealPlanTemplate[]}};
@@ -1462,28 +1472,13 @@ export default function AdminMealPlanPage() {
     onSuccess: () => { toast.success("Template deleted"); refetchTemplates(); },
     onError: () => toast.error("Failed to delete template"),
   });
-  // Applying a template builds a fresh plan for the selected client/date and
-  // saves it via the same create/update endpoints the normal Save button uses —
-  // a meal plan is a single record per day (unlike workouts, which allow several
-  // independent records per day), so "apply" updates today's plan in place
-  // rather than inserting a duplicate row.
-  const applyTemplateMutation = useMutation({
-    mutationFn: (p: IMealPlan) => (p.IdMealPlan ? updateMealPlan(p) : createMealPlan(p)),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["meal-plan-admin", selectedUserId] });
-      toast.success("Template applied to plan!");
-      setTemplatesOpen(false);
-    },
-    onError: (e: Error) => toast.error(`Failed to apply template: ${e.message}`),
-  });
-
+  // Copy foods into the local editor. Only the normal Save flow writes a client plan.
   const handleApplyTemplate = (tpl: IMealPlanTemplate) => {
-    if (!selectedUserId || !selectedDate) { toast.error("Select a client and date first"); return; }
-    const basePlan: IMealPlan = (!isNewPlan && !isRangePlan && plan) ? plan : createBlankPlan(selectedUserId, selectedDate);
+    if (!plan || planLoading || planError || !selectedUserId) return;
+    if (foodCount && !window.confirm("Replace the meals in this draft? The saved plan stays unchanged until you save.")) return;
     const newPlan: IMealPlan = {
-      ...basePlan,
-      IdUser: selectedUserId,
-      AssignedDate: selectedDate,
+      ...plan,
+      PlanName: tpl.TemplateName,
       Meals: MEAL_TYPES.map(mt => {
         const tm = tpl.Meals.find(m => m.MealType === mt);
         return {
@@ -1514,8 +1509,15 @@ export default function AdminMealPlanPage() {
         };
       }),
     };
-    if (hasChanges && !window.confirm("Replace your unsaved changes with this template?")) return;
-    applyTemplateMutation.mutate(newPlan);
+    autoSwitchedRef.current = true;
+    setPlan(newPlan);
+    setTemplatesOpen(false);
+    setSettingsOpen(false);
+    setViewMode(false);
+    setChoosing(false);
+    setRevision(n => n + 1);
+    editor.current?.scrollTo(0,0);
+    toast.success("Editable copy loaded. Save when ready.");
   };
 
   const createSingleDayMutation = useMutation({
@@ -1599,6 +1601,9 @@ export default function AdminMealPlanPage() {
   };
 
   // date navigation helpers
+  const showPicker = !viewMode && (choosing ?? (isNewPlan && !hasChanges));
+  const matches = templates.filter(t=>[t.TemplateName,t.Category,...t.Meals.flatMap(m=>m.FoodItems.map(f=>f.FoodName))]
+    .join(" ").toLowerCase().includes(filter.trim().toLowerCase()));
   const shiftDate = (days: number) =>
     guardedNavigate(() => setSelectedDate(moment(selectedDate, "DD-MM-YYYY").add(days, "days").format("DD-MM-YYYY")));
   const isToday = selectedDate === todayStr();
@@ -1626,7 +1631,7 @@ export default function AdminMealPlanPage() {
               <MessageCircle size={16}/>{clientQueries.filter(q=>!q.Answer).length || ""}
             </button>
           )}
-          <button onClick={()=>templateError ? refetchTemplates() : setTemplatesOpen(true)}><LayoutGrid size={15}/>{templateError?"Retry templates":"Templates"}</button>
+          <button onClick={()=>templateError ? refetchTemplates() : setTemplatesOpen(true)}><LayoutGrid size={15}/>{templateError?"Retry templates":"Template library"}</button>
           {plan && !isNewPlan && <button onClick={()=>guardedNavigate(()=>setViewMode(v=>!v))}>
             {viewMode?<><Edit3 size={15}/>Edit</>:<><Eye size={15}/>Progress</>}
           </button>}
@@ -1681,18 +1686,84 @@ export default function AdminMealPlanPage() {
           )}
         </div>
       </div>}
+      {/* ══════════════════════════════════════════════════════════
+          MAIN SCROLLABLE CONTENT
+      ══════════════════════════════════════════════════════════ */}
+      <main ref={editor} className="flex-1 overflow-y-auto pb-36">
+
+        {!selectedUserId ? (
+          <div className="cp-start">
+            <h2>Choose a client</h2>
+            <p>Build a daily diet, assign a template or review food logs.</p>
+            <ClientDirectory clients={clientList} onPick={pickClient} loading={loadingClients} error={clientsError} retry={()=>reloadClients()}/>
+          </div>
+        ) : planError ? (
+          <button className="p-5" onClick={()=>reloadPlan()}>Unable to load meals. Retry</button>
+        ) : planLoading ? (
+          /* ── loading ── */
+          <div className="flex items-center justify-center py-20">
+            <div className="h-6 w-6 rounded-full border-2 border-orange-400 border-t-transparent animate-spin" />
+          </div>
+
+        ) : plan ? (
+          <div className="px-4 pt-4 space-y-3">
+
+            {showPicker && <section className="mp-picker">
+              <div className="mp-heading">
+                <div><h2>{foodCount ? "Replace meals from a template" : "Start with a template"}</h2>
+                  <p>Edit a copy for this client. The original stays unchanged.</p></div>
+                <button onClick={()=>setChoosing(false)}>{hasChanges || !isNewPlan ? "Keep current plan" : "Start from scratch"}</button>
+              </div>
+              {loadingTemplates ? <p>Loading templates…</p> : templateError ?
+                <button onClick={()=>refetchTemplates()}>Retry loading templates</button> :
+                !templates.length ? <button onClick={()=>setTemplatesOpen(true)}>+ Create your first template</button> :
+                <>
+                  <Input type="search" aria-label="Search templates" placeholder="Search by template, category or food" value={filter} onChange={e=>setFilter(e.target.value)}/>
+                  <div className="mp-results">
+                    {!matches.length && <p>No matching templates. Try another food or name.</p>}
+                    {matches.map(t=>{
+                      const meals=t.Meals.filter(m=>m.FoodItems.length);
+                      const foods=meals.flatMap(m=>m.FoodItems);
+                      const calories=computeMacros(foods).kcal;
+                      return <article key={t.IdTemplate}>
+                        <span>{t.Category || "Daily plan"}</span>
+                        <h3>{t.TemplateName}</h3>
+                        <p>{meals.length} meals · {foods.length} foods{calories>0 && " · "+calories+" kcal"}</p>
+                        <details><summary>Preview meals</summary>
+                          {meals.map(m=><p key={m.MealType}><strong>{m.MealType}</strong> · {m.FoodItems.map(f=>f.FoodName+" ("+f.PlannedQty+" "+f.Unit+")").join(", ")}</p>)}
+                        </details>
+                        <button disabled={!foods.length} onClick={()=>handleApplyTemplate(t)}>Use &amp; customize</button>
+                      </article>;
+                    })}
+                  </div>
+                </>}
+            </section>}
+            <section className="cp-summary">
+              <small>{viewMode?"Food log":hasChanges?"Unsaved changes":isNewPlan?"New diet plan":"Saved plan"}</small>
+              <h2>{plan.PlanName || "Daily meal plan"}</h2>
+              <p>{foodCount} foods · {plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} meals planned
+                {plan.EndDate && " · Until "+moment(plan.EndDate,"DD-MM-YYYY").format("D MMM")}
+                {adherence && " · "+adherence.pct+"% adherence"}
+              </p>
+              {!viewMode && <div className="cp-actions">
+                {!showPicker && <button onClick={()=>{setFilter("");setChoosing(true);editor.current?.scrollTo(0,0)}}><LayoutGrid size={16}/>Use template</button>}
+                <button onClick={()=>{setChoosing(false);setSettingsOpen(s=>!s)}} aria-expanded={settingsOpen}><Settings2 size={16}/> Details &amp; repeat</button>
+                {!nutritionTarget && <button onClick={openTargetDialog}>Set targets</button>}
+              </div>}
+            </section>
+
       {settingsOpen && plan && !viewMode && (
         <div className="cp-settings bg-white border-b border-gray-100 px-4 py-4 space-y-3">
-          <div className="flex justify-between items-center"><strong>Plan settings</strong><button className="text-teal-700 font-semibold" onClick={()=>setSettingsOpen(false)}>Done</button></div>
+          <div className="flex justify-between items-center"><strong>Plan details &amp; schedule</strong><button className="text-teal-700 font-semibold" onClick={()=>setSettingsOpen(false)}>Done</button></div>
 
           <Input
-            value={plan.PlanName}
+            aria-label="Plan name" value={plan.PlanName}
             onChange={e => setPlan(p => p ? { ...p, PlanName: e.target.value } : p)}
             className="h-10 text-sm bg-gray-50 border-gray-200"
             placeholder="Plan name (e.g. High Protein Week)"
           />
           <Input
-            value={plan.Notes ?? ""}
+            aria-label="Client notes" value={plan.Notes ?? ""}
             onChange={e => setPlan(p => p ? { ...p, Notes: e.target.value } : p)}
             className="h-10 text-sm bg-gray-50 border-gray-200"
             placeholder="Notes for client (optional)"
@@ -1761,41 +1832,6 @@ export default function AdminMealPlanPage() {
           )}
         </div>
       )}
-
-      {/* ══════════════════════════════════════════════════════════
-          MAIN SCROLLABLE CONTENT
-      ══════════════════════════════════════════════════════════ */}
-      <main className="flex-1 overflow-y-auto pb-36">
-
-        {!selectedUserId ? (
-          <div className="cp-start">
-            <h2>Choose a client</h2>
-            <p>Build a daily diet, assign a template or review food logs.</p>
-            <ClientDirectory clients={clientList} onPick={pickClient} loading={loadingClients} error={clientsError} retry={()=>reloadClients()}/>
-          </div>
-        ) : planError ? (
-          <button className="p-5" onClick={()=>reloadPlan()}>Unable to load meals. Retry</button>
-        ) : planLoading ? (
-          /* ── loading ── */
-          <div className="flex items-center justify-center py-20">
-            <div className="h-6 w-6 rounded-full border-2 border-orange-400 border-t-transparent animate-spin" />
-          </div>
-
-        ) : plan ? (
-          <div className="px-4 pt-4 space-y-3">
-
-            <section className="cp-summary">
-              <small>{viewMode?"Food log":hasChanges?"Unsaved changes":isNewPlan?"New diet plan":"Saved plan"}</small>
-              <h2>{plan.PlanName || "Daily meal plan"}</h2>
-              <p>{foodCount} foods · {plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} meals planned
-                {plan.EndDate && " · Until "+moment(plan.EndDate,"DD-MM-YYYY").format("D MMM")}
-                {adherence && " · "+adherence.pct+"% adherence"}
-              </p>
-              {!viewMode && <div className="cp-actions">
-                <button onClick={()=>setSettingsOpen(s=>!s)} aria-expanded={settingsOpen}><Settings2 size={16}/> Plan & repeat</button>
-                {!nutritionTarget && <button onClick={openTargetDialog}>Set targets</button>}
-              </div>}
-            </section>
 
             {/* ── calorie / macro target vs plan (when the coach has set one) ── */}
             {nutritionTarget && targetGrams && (() => {
@@ -1876,10 +1912,10 @@ export default function AdminMealPlanPage() {
               </div>
             )}
 
-            {/* ── meal cards ── */}
+            <h2 className="text-sm font-bold text-slate-700">{viewMode ? "Meal progress" : "Meals & portions"}</h2>
             {MEAL_TYPES.map(mt => (
               <MealCard
-                key={[selectedUserId,selectedDate,mt].join("-")}
+                key={[selectedUserId,selectedDate,revision,mt].join("-")}
                 mealType={mt}
                 foodItems={plan.Meals.find(m => m.MealType === mt)?.FoodItems ?? []}
                 logs={logsForMeal(mt)}
@@ -2010,7 +2046,7 @@ export default function AdminMealPlanPage() {
           >
             {saveMutation.isPending
               ? <><span className="h-4 w-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /> Saving…</>
-              : <><Save className="h-4 w-4" /> {isNewPlan ? "Create Meal Plan" : "Save Changes"}</>
+              : <><Save className="h-4 w-4" /> {isNewPlan ? "Save client plan" : "Save changes"}</>
             }
           </button>
         </div>
@@ -2065,8 +2101,7 @@ export default function AdminMealPlanPage() {
       <TemplatesDialog
         open={templatesOpen}
         templates={templates}
-        canApply={!!selectedUserId && !!selectedDate}
-        applying={applyTemplateMutation.isPending}
+        canApply={!!plan && !planLoading && !planError && !viewMode}
         saving={createTemplateMut.isPending || updateTemplateMut.isPending}
         foodDb={allFoods}
         foodDbLoading={foodDbLoading}
