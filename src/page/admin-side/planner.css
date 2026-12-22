@@ -124,8 +124,8 @@
 .cf-food{padding:0;margin:0 0 7px}
 .cf-food[data-selected=true]{border-color:#0c8872;background:#f4fffb}
 .cf-pick{width:100%;text-align:left;padding:13px;font-size:14px}
-.cf-pick span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
-.cf-pick span:nth-child(2){text-align:right;font-size:13px}
+.cf-pick>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.cf-pick>span:nth-child(2){text-align:right;font-size:13px}
 .cf-pick i{width:34px;height:34px;border-radius:50%;background:#e5f4ef;color:#07695e;flex:none}
 .cf-pick[aria-pressed=true] i,.cf-bottom button:last-child{background:#096b5e;color:white}
 .cf-pick:hover{background:#0b695d09}
@@ -306,4 +306,153 @@
   .wc-summary {padding:0 5px}
   .wc-tools {gap:5px}
   .wc-tools button {font-size:12px;padding:7px;gap:3px}
+}
+
+/* Meal composition and client targets */
+.mt-editor[role=dialog] {width:min(760px,96vw);max-width:760px;max-height:92dvh;background:#f3f7f6;color:#143339;border:0;border-radius:20px}
+.mt-editor[role=dialog]>div:first-child {background:white;text-align:left;padding:18px 44px 15px 20px;border-bottom:1px solid #dfe9e7}
+.mt-editor[role=dialog]>div:nth-child(2) {min-height:0;padding:16px;overscroll-behavior:contain}
+.mt-editor .mt-save {background:white;padding:12px 16px;border-top:1px solid #dfe9e7}
+.mt-fields {display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+.mt-editor input {background:white;border-radius:10px}
+.mt-nutrition {background:white;border:1px solid #d5e5e0;border-radius:17px;padding:16px;display:grid;gap:10px;color:#143339}
+.mt-nutrition header,.mt-controls {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mt-nutrition header {justify-content:space-between}
+.mt-nutrition h2 {font-size:17px;font-weight:700}
+.mt-nutrition button {font-size:13px;font-weight:650;color:#076959;min-height:32px}
+.mt-controls button:first-child {background:#e2f5ee;padding:9px 13px;border-radius:10px}
+.mt-totals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mt-totals>div {--tone:#126e5b;background:#e9f7f1;border-radius:12px;padding:12px;color:var(--tone)}
+.mt-totals>div:nth-child(2) {--tone:#245694;background:#ecf4ff}
+.mt-totals>div:nth-child(3) {--tone:#86510c;background:#fff6e3}
+.mt-totals>div:nth-child(4) {--tone:#624397;background:#f4efff}
+.mt-totals span,.mt-totals p,.mt-totals small {display:block;font-size:12px;font-weight:550}
+.mt-totals b {font-weight:750;font-size:20px}
+.mt-totals progress {display:block;width:100%;height:6px;border:0;accent-color:var(--tone);margin:7px 0}
+.mt-totals progress::-webkit-progress-bar {background:#20383916;border-radius:6px}
+.mt-totals progress::-webkit-progress-value {background:var(--tone);border-radius:6px}
+.mt-warning,.mt-caption {font-size:13px;color:#496563;line-height:1.5}
+.mt-warning {background:#fff4dc;color:#814800;border-radius:10px;padding:10px}
+
+
+
+
+
+
+
+
+
+
+@media(max-width:680px){
+  .mt-totals {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mt-fields {grid-template-columns:1fr}
+  .mt-editor[role=dialog]>div:nth-child(2) {padding:10px}
+
+}
+
+/* Meal schedule and portions */
+.meal-date-inner,.meal-date button,.meal-section,.meal-heading,.meal-symbol,.meal-buttons,.meal-buttons button,.meal-product>div,.meal-edit,.meal-edit button,.meal-swap-action {display:flex;align-items:center}
+.meal-date-inner {justify-content:center;position:relative;padding:9px 14px;gap:6px}
+.meal-date button,.meal-edit button {justify-content:center;width:34px;height:34px;border-radius:10px;color:#52686d}
+.meal-date button:hover,.meal-edit button:hover,.meal-custom:hover {background:#eff5f4;color:#075c50}
+.meal-date .meal-day,.meal-date .meal-today {width:auto;gap:9px;font-size:14px;font-weight:650;padding:0 12px;color:#122f34}
+.meal-day svg:first-child {color:#088070}
+.meal-date .meal-today {position:absolute;right:16px;background:#e6f5f0;color:#08695b;font-size:12px}
+.meal-section {justify-content:space-between;padding:10px 2px 2px;color:#16333a}
+.meal-section h2 {font-size:18px;font-weight:720;letter-spacing:-.03em}
+.meal-section span,.meal-title span,.meal-product p,.meal-missing {font-size:12px;color:#586f74}
+.meal-panel {background:white;color:#142f36;border:1px solid #dfe9e7;border-radius:18px;box-shadow:0 3px 8px #18372e04;container-type:inline-size}
+.meal-heading {padding:16px 20px;gap:12px}
+.meal-symbol {width:42px;height:42px;flex:none;justify-content:center;border-radius:14px;background:#fff2db;color:#a9600b}
+[data-meal=Lunch] .meal-symbol {color:#087357;background:#def6ec}
+[data-meal=Snack] .meal-symbol {color:#ad4755;background:#ffebed}
+[data-meal=Dinner] .meal-symbol {color:#5953aa;background:#efedff}
+.meal-title {flex:1}
+.meal-title h3 {font-size:17px;font-weight:700;letter-spacing:-.025em;line-height:1.25}
+.meal-title span {display:block;margin-top:3px}
+.meal-energy {font-weight:700;font-size:17px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.meal-energy small,.meal-values small {font-size:12px;font-weight:500;color:#597177}
+.meal-buttons {gap:6px;margin-left:6px}
+.meal-buttons button {gap:6px;font-size:13px;font-weight:650;padding:10px 12px;line-height:18px;border-radius:11px}
+.meal-custom {color:#536b70}
+.meal-add {background:#09695c;color:#fff}
+.meal-add:hover {background:#07564d}
+.meal-panel>header+div {border-top:1px solid #e6eeed}
+.meal-entry {padding:17px 20px}
+.meal-entry[data-eaten=true] {background:#f3fbf7;color:#106452}
+.meal-entry[data-eaten=false] {background:#fff7f5;color:#983b32}
+.meal-line {display:grid;grid-template-columns:minmax(0,1fr) minmax(288px,42%) auto;gap:18px;align-items:center}
+.meal-product {min-width:0;overflow-wrap:anywhere}
+.meal-product>div {gap:8px;flex-wrap:wrap}
+.meal-product strong {font-size:15px;letter-spacing:-.015em;font-weight:650}
+.meal-product span {background:#e8f5f1;color:#076959;font-weight:650;font-size:12px;border-radius:7px;padding:3px 8px}
+.meal-product p {margin-top:5px;line-height:1.55}
+.meal-edit {gap:2px}
+.meal-edit button:last-child:hover {background:#fff0ee;color:#aa4135}
+.meal-swap-action {color:#087365;font-size:12px;font-weight:600;gap:6px;padding:6px 0 0}
+.meal-swap-action:hover {text-decoration:underline}
+.meal-panel button:focus-visible {outline:2px solid #158671;outline-offset:2px}
+@container (max-width:620px){
+  .meal-heading,.meal-entry {padding:14px}
+  .meal-line {grid-template-columns:minmax(0,1fr) auto;gap:12px}
+  .meal-edit {grid-column:2;grid-row:1}
+  .meal-values {grid-column:1/-1;background:#f4f8f7;border-radius:12px;padding:9px 0}
+  .meal-swap-action {padding-top:10px}
+  .meal-buttons .meal-custom span {display:none}
+  .meal-heading,.meal-buttons {gap:6px}
+  .meal-buttons {margin:0}
+  .meal-buttons button {padding:8px 9px}
+}
+@container (max-width:400px){
+  .meal-symbol {width:33px;height:33px;border-radius:10px}
+  .meal-heading {padding:12px;flex-wrap:wrap}
+  .meal-title h3 {font-size:15px}
+  .meal-energy {font-size:14px}
+  .meal-buttons {gap:2px}
+  .meal-buttons button {font-size:12px;gap:3px;padding:8px 6px}
+}
+@media(max-width:480px){
+  .meal-date-inner {gap:2px;padding:7px 4px}
+  .meal-date .meal-day {font-size:13px;gap:5px;padding:0 4px}
+  .meal-date .meal-today {position:static;padding:0 7px}
+}
+
+/* Coach daily session */
+.session-card {container-type:inline-size;color:#143339;background:white;border-radius:20px;border:1px solid #d6e5e2;box-shadow:0 4px 14px #14333906;overflow:hidden}
+.session-card header,.session-title>div,.session-actions,.session-actions button,.session-card li,.session-dose,.session-more,.session-notes {display:flex;align-items:center;gap:10px}
+.session-card header {padding:20px;gap:15px;background:linear-gradient(110deg,#eff9f5,white 75%)}
+.session-ring {position:relative;display:grid;place-items:center;flex:none;width:56px;aspect-ratio:1;font-size:13px;font-weight:750;color:#09695b}
+.session-ring svg {position:absolute;inset:0;transform:rotate(-90deg);fill:none;stroke:#d6e9e3;stroke-width:3.5}
+.session-ring circle+circle {stroke:#078674}
+.session-title,.session-move {flex:1;min-width:0;overflow-wrap:anywhere}
+.session-title>div,.session-dose {flex-wrap:wrap;gap:7px}
+.session-title h3 {font-size:19px;line-height:1.3;font-weight:720;letter-spacing:-.03em}
+.session-title p,.session-move small,.session-notes {display:block;color:#546e71;font-size:13px;margin-top:4px}
+.session-title span {padding:3px 9px;border-radius:20px;font-size:11px;font-weight:650;background:#e2edff;color:#275696}
+.session-title [data-status=Completed] {color:#04604f;background:#d3f4e3}
+.session-title [data-status="In progress"],.session-title [data-status=Rescheduled] {color:#815109;background:#fff0cd}
+.session-title [data-status=Missed] {color:#963d34;background:#ffebe6}
+.session-actions {gap:7px}
+.session-actions button,.session-more {justify-content:center;gap:7px;padding:0 13px;min-height:38px;border-radius:11px;font-weight:650;font-size:13px;border:1px solid #d8e6e3;background:white}
+.session-actions button:last-child {padding:0 9px}
+.session-actions .session-edit {color:white;background:#09695b;border-color:#09695b}
+.session-card button:hover,.session-card a:hover {filter:brightness(.95)}
+.session-card li {border-top:1px solid #ebf0ef;padding:14px 20px;gap:12px}
+.session-index {display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:10px;font-size:12px;font-weight:650;color:#536d71;background:#f0f5f5}
+.session-card [data-done=true] .session-index {background:#ddf6e9;color:#08735c}
+.session-move strong {font-weight:620;font-size:14px}
+.session-dose span {padding:5px 9px;border-radius:8px;font-size:12px;font-weight:650;color:#435c67;background:#f1f5f7}
+.session-dose span+span {background:#eeebff;color:#554796}
+.session-card a {color:#09695b;padding:6px}
+.session-more {width:100%;border-radius:0;border-width:1px 0 0;color:#09695b}
+.session-notes {display:flex;align-items:flex-start;margin:0;padding:13px 20px;background:#f8faf9;white-space:pre-line;overflow-wrap:anywhere}
+.session-notes svg {flex:none;margin-top:2px}
+@container(max-width:580px){
+  .session-card header {flex-wrap:wrap;gap:12px;padding:15px}
+  .session-ring {width:48px;font-size:12px}
+  .session-actions {width:100%}
+  .session-actions button:not(:last-child) {flex:1}
+  .session-card li {display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:6px 10px;padding:13px 15px}
+  .session-dose {grid-row:2;grid-column:2/-1}
+  .session-card a {grid-column:3;grid-row:1}
 }

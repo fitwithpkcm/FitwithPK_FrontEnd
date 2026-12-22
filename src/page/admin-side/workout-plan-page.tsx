@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Plus, Trash2, Pencil, Check, Dumbbell, Video,
-  ChevronLeft, ChevronRight, ArrowRightLeft, Eye,
+  ChevronLeft, ChevronRight, ArrowRightLeft, MoreHorizontal, Eye,
   AlertCircle, ChevronDown, ChevronUp, Loader2, User, X,
   MessageSquare, BookOpen, Search, CalendarDays, Copy, LayoutGrid, BarChart2,
   Download, RotateCcw,
@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Badge } from "../../components/ui/badge";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "../../components/ui/dropdown-menu";
 import { Progress } from "../../components/ui/progress";
 import { Card, CardContent } from "../../components/ui/card";
 import { MobileAdminNav } from "../../components/layout/mobile-admin-nav";
@@ -896,90 +897,60 @@ function WorkoutCard({ workout, logs, hasLoggedSets, onEdit, onDelete, onResched
   onReschedule: (w: IWorkout) => void; onViewLog: (w: IWorkout) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const merged = mergeWorkoutWithLogs(workout, logs);
+  const {exercisesWithLogs,completedCount,totalCount,completionPercent} = mergeWorkoutWithLogs(workout, logs);
+  const sets = workout.Exercises.reduce((total,ex)=>total+Number(ex.Sets||0),0);
+  const status = completionPercent===100 ? "Completed" : completedCount || hasLoggedSets ? "In progress" : workout.Status || "Planned";
+  const preview = 3;
 
   return (
-    <Card className="bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 overflow-hidden">
-      <div className="px-4 pt-3 pb-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
-              <Dumbbell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+    <article className="session-card" aria-label={workout.WorkoutName}>
+      <header>
+        <div className="session-ring" role="progressbar" aria-label="Exercise completion" aria-valuenow={completionPercent}>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="21"/>
+            <circle cx="24" cy="24" r="21" pathLength="100" strokeDasharray={completionPercent+" 100"}/>
+          </svg>
+          {completionPercent}%
+        </div>
+        <div className="session-title">
+          <div><h3>{workout.WorkoutName}</h3><span data-status={status}>{status}</span></div>
+          <p>{completedCount} of {totalCount} {totalCount===1?"exercise":"exercises"} done · {sets} {sets===1?"set":"sets"}</p>
+        </div>
+        <div className="session-actions">
+          <button onClick={()=>onViewLog(workout)}><Eye size={16}/>Logs</button>
+          <button className="session-edit" onClick={()=>onEdit(workout)}><Pencil size={15}/>Edit</button>
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={"More actions for "+workout.WorkoutName}><MoreHorizontal size={19}/></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={()=>onReschedule(workout)}><CalendarDays size={16}/>Move to another day</DropdownMenuItem>
+              <DropdownMenuSeparator/>
+              <DropdownMenuItem disabled={hasLoggedSets} className="text-red-700" onSelect={()=>onDelete(workout)}>
+                <Trash2 size={16}/>{hasLoggedSets?"Cannot delete logged sets":"Delete workout"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      {totalCount>0 && <ol>
+        {exercisesWithLogs.slice(0,expanded?totalCount:preview).map((ex,i)=>
+          <li key={ex.IdExercise??i} data-done={ex.isCompleted}>
+            <span className="session-index">{ex.isCompleted?<Check size={15} aria-label="Completed"/>:String(i+1).padStart(2,"0")}</span>
+            <div className="session-move">
+              <strong>{ex.ExerciseName}</strong>
+              {ex.isCompleted && <small>Logged{ex.repsCompleted!=null && " · "+ex.repsCompleted+" reps"}{ex.weightUsed!=null && " · "+ex.weightUsed+" "+(ex.weightUnit||ex.WeightUnit||"kg")}</small>}
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">{workout.WorkoutName}</h3>
-              <p className="text-[11px] text-gray-400">
-                {workout.Exercises.length} exercise{workout.Exercises.length !== 1 ? "s" : ""}
-                {merged.completedCount > 0 && <span className="text-green-600 dark:text-green-400"> · {merged.completedCount} done</span>}
-              </p>
+            <div className="session-dose">
+              <span>{ex.Sets} × {ex.TargetReps} reps</span>
+              {!!Number(ex.TargetWeight) && <span>{ex.TargetWeight} {ex.WeightUnit||"kg"}</span>}
             </div>
-          </div>
-          <span className={`text-sm font-bold flex-shrink-0 ${
-            merged.completionPercent === 100 ? "text-green-600 dark:text-green-400"
-            : merged.completionPercent > 0 ? "text-orange-600 dark:text-orange-400"
-            : "text-gray-300 dark:text-gray-600"
-          }`}>{merged.completionPercent}%</span>
-        </div>
-        {merged.totalCount > 0 && <Progress value={merged.completionPercent} className="h-1.5 mt-2" />}
-      </div>
-
-      <div className="grid grid-cols-3 border-t border-gray-100 dark:border-gray-700">
-        {[
-          { icon: <Eye className="h-3.5 w-3.5" />, label: "Logs",    action: () => onViewLog(workout),      color: "text-blue-600 dark:text-blue-400" },
-          { icon: <Pencil className="h-3.5 w-3.5" />, label: "Edit", action: () => onEdit(workout),         color: "text-gray-600 dark:text-gray-300" },
-          { icon: <ArrowRightLeft className="h-3.5 w-3.5" />, label: "Move", action: () => onReschedule(workout), color: "text-amber-600 dark:text-amber-400" },
-        ].map(({ icon, label, action, color }) => (
-          <button key={label} onClick={action}
-            className={`flex items-center justify-center gap-1.5 py-2.5 border-r border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${color}`}>
-            {icon}
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">{label}</span>
-          </button>
-        ))}
-      </div>
-
-      <button onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between px-4 py-2 border-t border-gray-50 dark:border-gray-700/50 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-        <span className="text-[11px] text-gray-400">{expanded ? "Hide" : "Show"} exercises</span>
-        {expanded ? <ChevronUp className="h-3.5 w-3.5 text-gray-400" /> : <ChevronDown className="h-3.5 w-3.5 text-gray-400" />}
-      </button>
-
-      {expanded && (
-        <div className="border-t border-gray-100 dark:border-gray-700">
-          {workout.Exercises.map((ex, i) => {
-            const exLog = logs.find(l => l.IdExercise === ex.IdExercise);
-            return (
-              <div key={i} className={`flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${exLog?.IsCompleted ? "bg-green-50/50 dark:bg-green-950/10" : ""}`}>
-                <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${exLog?.IsCompleted ? "bg-green-500" : "bg-gray-300 dark:bg-gray-600"}`} />
-                <span className="text-xs text-gray-700 dark:text-gray-300 flex-1 truncate">{ex.ExerciseName}</span>
-                <span className="text-[11px] flex-shrink-0">
-                  {exLog?.IsCompleted
-                    ? <><span className="text-green-600 dark:text-green-400">{exLog.RepsCompleted}r</span>{exLog.WeightUsed ? <span className="text-orange-500 dark:text-orange-400"> {exLog.WeightUsed}kg</span> : null}</>
-                    : <span className="text-gray-400">{ex.Sets}×{ex.TargetReps}{ex.TargetWeight ? ` @ ${ex.TargetWeight}kg` : ""}</span>}
-                </span>
-                {ex.VideoUrl && (
-                  <a href={ex.VideoUrl} target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-blue-500 flex-shrink-0">
-                    <Video className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {workout.Notes && (
-        <div className="px-4 py-2 border-t border-gray-50 dark:border-gray-700/50 flex items-start gap-2">
-          <MessageSquare className="h-3.5 w-3.5 text-gray-400 mt-0.5 flex-shrink-0" />
-          <p className="text-xs text-gray-400 italic">{workout.Notes}</p>
-        </div>
-      )}
-
-      <button onClick={() => onDelete(workout)} disabled={hasLoggedSets}
-        title={hasLoggedSets ? "Can't delete — sets are already logged against this workout" : undefined}
-        className="w-full flex items-center justify-center gap-1.5 py-2.5 text-[11px] text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 border-t border-gray-100 dark:border-gray-700 transition-colors disabled:opacity-40 disabled:hover:text-gray-400 disabled:hover:bg-transparent">
-        <Trash2 className="h-3 w-3" /> {hasLoggedSets ? "Logged — can't delete" : "Delete workout"}
-      </button>
-    </Card>
+            {ex.VideoUrl && <a href={ex.VideoUrl} target="_blank" rel="noopener noreferrer" aria-label={"Watch "+ex.ExerciseName}><Video size={17}/></a>}
+          </li>)}
+      </ol>}
+      {totalCount>preview && <button className="session-more" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+        {expanded?<><ChevronUp size={15}/>Show fewer</>:<><ChevronDown size={15}/>Show all {totalCount} exercises</>}
+      </button>}
+      {workout.Notes && <p className="session-notes"><MessageSquare size={15}/>{workout.Notes}</p>}
+    </article>
   );
 }
 

@@ -1,3 +1,5 @@
+import { FoodIcon, FoodNutrition } from "../../components/checkins/FoodDisplay";
+import { fitMealPlan, hasCalories, hasMacros } from "../../lib/fitMealPlan";
 import { ClientBack } from "./ClientBack";
 import { ClientDirectory, PlannerClient } from "./PlannerClient";
 "use client";
@@ -9,7 +11,7 @@ import {
   GripVertical, Save, CalendarDays, User, UtensilsCrossed, AlertCircle,
   Search, Eye, Edit3, ShoppingBasket, ChevronLeft, ChevronRight,
   Settings2, Flame, Repeat2, HelpCircle, Send, MessageCircle, RefreshCw,
-  LayoutGrid,
+  LayoutGrid, Sunrise, Sun, Apple, Moon,
 } from "lucide-react";
 import moment from "moment";
 import toast from "react-hot-toast";
@@ -55,7 +57,7 @@ import { IdDietPlan } from "../../interface/IDietPlan";
 import { IBodyMeasurement } from "../../interface/IBodyMeasurement";
 import { getLoggedUserDetails } from "../../services/ProfileService";
 import {
-  NutritionTarget, REGISTRATION_BASIS, macroGrams, targetStatus, isMacroSplitValid, resolveBmrBasis,
+  NutritionTarget, REGISTRATION_BASIS, macroGrams, isMacroSplitValid, resolveBmrBasis,
 } from "../../lib/nutrition";
 import CalorieMacroTargetCard from "../../components/nutrition/CalorieMacroTargetCard";
 
@@ -149,7 +151,7 @@ function AlternativesEditor({ foodDb, alternatives, onAdd, onQtyChange, onUnitCh
       {!open ? (
         <button
           onClick={() => setOpen(true)}
-          className="text-[10px] text-blue-500 hover:text-blue-700 font-medium flex items-center gap-1"
+          className="meal-swap-action"
         >
           <Repeat2 className="h-3 w-3" /> {alternatives.length > 0 ? "Add another replacement" : "Add replacement"}
         </button>
@@ -200,7 +202,7 @@ interface FoodBrowserDialogProps {
   onConfirm: (mealType: MealType, items: Omit<IMealFoodItem, "IdFoodItem" | "IdMeal">[]) => void;
 }
 
-function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError, onClose, onConfirm }: FoodBrowserDialogProps) {
+function FoodPicker({ open, mealType, foodDb, foodDbLoading, foodDbError, onClose, onConfirm }: FoodBrowserDialogProps) {
   const [cart,   setCart]   = useState<Map<string, CartEntry>>(new Map());
   const [query,  setQuery]  = useState("");
   const [catFilter, setCatFilter] = useState<CategoryFilter>("All");
@@ -214,7 +216,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
       setCart(new Map());
       setQuery("");
       setCatFilter("All");
-      setTimeout(() => searchRef.current?.focus(), 80);
+      searchRef.current?.focus({preventScroll:true});
     }
   }, [open]);
 
@@ -323,9 +325,9 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
     return (
       <div key={food.name} className="cf-food" data-selected={inCart}>
         <button className="cf-pick" aria-pressed={inCart} aria-label={(inCart?"Remove ":"Select ")+food.name} onClick={()=>toggleFood(food)}>
-          <span><strong>{food.name}</strong>
+          <span className="food-choice"><FoodIcon name={food.name} category={food.category}/><span><strong>{food.name}</strong>
             <small>{food.category} · P {compact(food.protein*factor)}g · C {compact(food.carbs*factor)}g · F {compact(food.fat*factor)}g</small>
-          </span>
+          </span></span>
           <span><b>{compact(food.calories*factor)} kcal</b><small>{scaled?"portion":"per 100 g"}</small></span>
           <i>{review?<X size={16}/>:inCart?<Check size={17}/>:<Plus size={17}/>}</i>
         </button>
@@ -368,9 +370,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="cf-dialog p-0 flex flex-col gap-0 sm:max-w-lg w-full max-h-[85dvh] overflow-hidden rounded-2xl top-4 translate-y-0 sm:top-[50%] sm:translate-y-[-50%]">
-
+    <>
         {/* ── sticky header ──────────────────────────────────────── */}
         <div className="cf-top">
           <DialogHeader><DialogTitle>{meta.label}</DialogTitle></DialogHeader>
@@ -451,8 +451,7 @@ function FoodBrowserDialog({ open, mealType, foodDb, foodDbLoading, foodDbError,
           <button onClick={()=>review?setReview(false):onClose()}>{review?"Back":"Cancel"}</button>
           <button disabled={!cartCount||(review&&invalid)} onClick={()=>review?handleConfirm():setReview(true)}>{review?"Add to "+meta.label:"Review portions"}</button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }
 
@@ -537,15 +536,22 @@ const FoodItemForm = forwardRef<FoodItemFormHandle, FoodItemFormProps>(
 // Macro helper
 // ─────────────────────────────────────────────────────────────────
 
-// Scales per-100g macro values by planned quantity and formats them for display.
-function macroSummary(qty: number | undefined, cal?: number, protein?: number, carbs?: number, fat?: number): string | null {
-  const q = qty ?? 0;
-  const parts: string[] = [];
-  if (cal != null) parts.push(`${Math.round(cal * q / 100)} kcal`);
-  if (protein != null) parts.push(`P ${Math.round(protein * q / 100)}g`);
-  if (carbs != null) parts.push(`C ${Math.round(carbs * q / 100)}g`);
-  if (fat != null) parts.push(`F ${Math.round(fat * q / 100)}g`);
-  return parts.length > 0 ? parts.join(" · ") : null;
+function NutritionStrip({values,target}:{values:ReturnType<typeof computeMacros>;target?:NutritionTarget}) {
+  const grams=target && macroGrams(target.calories,target);
+  const rows=[
+    {label:"Calories",value:values.kcal,goal:target?.calories,unit:"kcal"},
+    {label:"Protein",value:values.protein,goal:grams?.proteinG,unit:"g"},
+    {label:"Carbs",value:values.carbs,goal:grams?.carbsG,unit:"g"},
+    {label:"Fat",value:values.fat,goal:grams?.fatG,unit:"g"},
+  ];
+  return <div className="mt-totals">{rows.map(r=><div key={r.label}>
+    <span>{r.label}</span>
+    <p><b>{r.value}</b>{r.goal!=null && " / "+r.goal} {r.unit}</p>
+    {r.goal!=null && <>
+      <progress value={Math.min(r.value,r.goal)} max={r.goal||1}/>
+      <small>{r.value===r.goal?"On target":Math.abs(r.goal-r.value)+" "+r.unit+(r.value>r.goal?" over":" short")}</small>
+    </>}
+  </div>)}</div>;
 }
 
 function computeMacros(items: IMealFoodItem[]) {
@@ -573,12 +579,7 @@ function computeMacros(items: IMealFoodItem[]) {
 // MealCard — single meal in the new design
 // ─────────────────────────────────────────────────────────────────
 
-const MEAL_ACCENT: Record<MealType, { border: string; bg: string; btn: string; dot: string }> = {
-  Breakfast: { border: "border-l-amber-400",  bg: "bg-amber-50",   btn: "bg-amber-500 hover:bg-amber-600",   dot: "bg-amber-400"  },
-  Lunch:     { border: "border-l-green-400",  bg: "bg-green-50",   btn: "bg-green-500 hover:bg-green-600",   dot: "bg-green-400"  },
-  Snack:     { border: "border-l-purple-400", bg: "bg-purple-50",  btn: "bg-purple-500 hover:bg-purple-600", dot: "bg-purple-400" },
-  Dinner:    { border: "border-l-blue-400",   bg: "bg-blue-50",    btn: "bg-blue-500 hover:bg-blue-600",     dot: "bg-blue-400"   },
-};
+const mealIcons = {Breakfast:Sunrise, Lunch:Sun, Snack:Apple, Dinner:Moon};
 
 interface MealCardProps {
   mealType: MealType;
@@ -594,7 +595,7 @@ interface MealCardProps {
 
 function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAddManual, onEditFood, onDeleteFood }: MealCardProps) {
   const meta   = MEAL_META[mealType];
-  const accent = MEAL_ACCENT[mealType];
+  const MealIcon = mealIcons[mealType];
   const [showManual,     setShowManual]     = useState(false);
   const [editingSO,      setEditingSO]      = useState<number | null>(null);
   const [manualHasData,  setManualHasData]  = useState(false);
@@ -618,41 +619,21 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
   const hasLogs     = logs.length > 0 && foodItems.length > 0;
 
   return (
-    <div className={`bg-white rounded-2xl border border-gray-100 border-l-4 ${accent.border} shadow-sm overflow-hidden`}>
-
-      {/* ── card header ── */}
-      <div className={`${accent.bg} px-4 py-3 flex items-center justify-between`}>
-        <div className="flex items-center gap-2.5">
-          <span className="text-2xl leading-none">{meta.emoji}</span>
-          <div>
-            <p className="text-sm font-bold text-gray-800">{meta.label}</p>
-            <p className="text-[11px] text-gray-500 leading-none mt-0.5">
-              {foodItems.length === 0
-                ? "No foods added"
-                : `${foodItems.length} food${foodItems.length !== 1 ? "s" : ""}${macros.kcal > 0 ? `  ·  ${macros.kcal} kcal · P${macros.protein}g · C${macros.carbs}g · F${macros.fat}g` : ""}`}
-            </p>
-          </div>
+    <div className="meal-panel" data-meal={mealType}>
+      <header className="meal-heading">
+        <span className="meal-symbol"><MealIcon size={21} strokeWidth={1.8}/></span>
+        <div className="meal-title">
+          <h3>{meta.label}</h3>
+          <span>{foodItems.length ? foodItems.length+(foodItems.length===1?" food":" foods") : "No foods yet"}
+            {hasLogs && " · "+consumedCnt+"/"+foodItems.length+" eaten"}
+          </span>
         </div>
-        <div className="flex items-center gap-2">
-          {hasLogs && (
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              consumedCnt === foodItems.length ? "bg-green-100 text-green-700"
-              : consumedCnt > 0 ? "bg-amber-100 text-amber-700"
-              : "bg-red-100 text-red-700"
-            }`}>
-              {consumedCnt}/{foodItems.length} eaten
-            </span>
-          )}
-          {!viewMode && foodItems.length > 0 && (
-            <button
-              onClick={handleBrowseClick}
-              className={`flex items-center gap-1 text-[11px] font-bold text-white px-3 py-1.5 rounded-full transition-colors ${accent.btn}`}
-            >
-              <Plus className="h-3 w-3" /> Add
-            </button>
-          )}
-        </div>
-      </div>
+        {!!foodItems.length && <span className="meal-energy">{macros.kcal} <small>kcal</small></span>}
+        {!viewMode && <div className="meal-buttons">
+          {!showManual && <button className="meal-custom" title="Add custom food" aria-label={"Add custom food to "+meta.label} onClick={()=>setShowManual(true)}><Pencil size={14}/><span>Custom</span></button>}
+          <button className="meal-add" aria-label={"Add foods to "+meta.label} onClick={handleBrowseClick}><Plus size={16}/>Add food</button>
+        </div>}
+      </header>
 
       {/* ── food list ── */}
       {(foodItems.length > 0 || showManual) && (
@@ -660,7 +641,6 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
           {foodItems.map(item => {
             const log  = item.IdFoodItem != null ? logMap.get(item.IdFoodItem) : undefined;
             const eaten = log?.IsConsumed === 1;
-            const macros = macroSummary(item.PlannedQty, item.CaloriesPer100g, item.ProteinPer100g, item.CarbsPer100g, item.FatPer100g);
             const foodNote = foodNoteMap.get(item.FoodName) || item.Notes;
 
             if (editingSO === item.SortOrder) {
@@ -679,48 +659,22 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
             const hasAlt = alternatives.length > 0;
 
             return (
-              <div key={item.SortOrder} className={`px-4 py-2.5 ${eaten ? "bg-green-50/60" : log ? "bg-red-50/40" : ""}`}>
-                <div className="flex items-center gap-3">
-                  {/* status dot */}
-                  <span className={`w-2 h-2 rounded-full flex-shrink-0 ${eaten ? "bg-green-400" : log ? "bg-red-400" : accent.dot}`} />
-
-                  {/* name + qty */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-800 truncate">{item.FoodName}</p>
-                    <p className="text-[10px] text-gray-400 leading-none">
-                      {item.PlannedQty} {item.Unit}
-                      {item.Category && <span className="ml-1.5 opacity-60">{item.Category}</span>}
-                    </p>
-                    {macros && (
-                      <p className="text-[10px] text-gray-400 leading-none mt-0.5">{macros}</p>
-                    )}
-                    {foodNote && (
-                      <p className="text-[10px] text-gray-400 italic mt-0.5">{foodNote}</p>
-                    )}
+              <div key={item.SortOrder} className="meal-entry" data-eaten={log?eaten:undefined}>
+                <div className="meal-line">
+                  <div className="meal-identity"><FoodIcon name={item.FoodName} category={item.Category}/><div className="meal-product">
+                    <div><strong>{item.FoodName}</strong><span>{item.PlannedQty} {item.Unit}</span></div>
+                    {(item.Category || foodNote) && <p>{[item.Category,foodNote].filter(Boolean).join(" · ")}</p>}
+                    {log && <small>{eaten?"Eaten":"Skipped"}</small>}
                   </div>
-
-                  {/* eaten badge */}
-                  {log && (
-                    <span className={`text-[10px] font-semibold flex-shrink-0 ${eaten ? "text-green-600" : "text-red-400"}`}>
-                      {eaten ? "✓" : "✗"}
-                    </span>
-                  )}
-
-                  {/* edit / delete */}
-                  {!viewMode && (
-                    <div className="flex gap-0.5 flex-shrink-0">
-                      <button onClick={() => setEditingSO(item.SortOrder)} className="p-1.5 rounded-lg text-gray-300 hover:text-blue-500 hover:bg-blue-50 transition-colors">
-                        <Pencil className="h-3 w-3" />
-                      </button>
-                      <button onClick={() => onDeleteFood(item.SortOrder)} className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors">
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  )}
+                  </div><FoodNutrition food={item}/>
+                  {!viewMode && <div className="meal-edit">
+                    <button aria-label={"Edit "+item.FoodName} title="Edit portion" onClick={()=>setEditingSO(item.SortOrder)}><Pencil size={15}/></button>
+                    <button aria-label={"Remove "+item.FoodName} title="Remove food" onClick={()=>onDeleteFood(item.SortOrder)}><Trash2 size={15}/></button>
+                  </div>}
                 </div>
 
                 {/* replacement foods — admin can add/edit any number; view-only in viewMode */}
-                <div className="pl-4 mt-1">
+                <div className="meal-swaps">
                   {viewMode ? (
                     hasAlt && (
                       <div className="space-y-0.5">
@@ -813,28 +767,6 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
         </div>
       )}
 
-      {/* ── empty state / custom add ── */}
-      {!viewMode && (
-        <div className={`px-4 py-3 flex items-center gap-2 ${foodItems.length > 0 ? "border-t border-gray-50" : ""}`}>
-          {foodItems.length === 0 && !showManual ? (
-            <>
-              <button onClick={handleBrowseClick}
-                className="flex-1 h-10 rounded-xl bg-teal-800 text-sm font-semibold text-white flex items-center justify-center gap-2">
-                <Search className="h-3.5 w-3.5" /> Add foods
-              </button>
-              <button onClick={() => setShowManual(true)}
-                className="h-10 px-3 rounded-xl bg-teal-50 text-sm text-teal-800 font-semibold">
-                + Custom
-              </button>
-            </>
-          ) : !showManual ? (
-            <button onClick={() => setShowManual(true)}
-              className="text-[11px] text-gray-400 hover:text-gray-600 flex items-center gap-1 py-0.5 transition-colors">
-              <Plus className="h-3 w-3" /> Add custom food
-            </button>
-          ) : null}
-        </div>
-      )}
     </div>
   );
 }
@@ -871,9 +803,10 @@ function TemplatesDialog({
   const [browserMeal, setBrowserMeal] = useState<MealType | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
-  useEffect(() => { if (open) { setMode("list"); setExpandedId(null); } }, [open]);
+  useEffect(() => { if (open) { setMode("list"); setExpandedId(null); setBrowserMeal(null); } }, [open]);
 
-  const openEditor = (t: IMealPlanTemplate) => { setTpl(JSON.parse(JSON.stringify(t))); setMode("editor"); };
+  const templateFoods=tpl?.Meals.flatMap(m=>m.FoodItems)??[];
+  const openEditor = (t: IMealPlanTemplate) => { setTpl({...t,Meals:MEAL_TYPES.map(mt=>t.Meals.find(m=>m.MealType===mt)??{MealType:mt,FoodItems:[]})}); setMode("editor"); };
 
   const updateMealFoods = (mt: MealType, fn: (items: ITemplateMealFoodItem[]) => ITemplateMealFoodItem[]) =>
     setTpl(prev => prev ? { ...prev, Meals: prev.Meals.map(m => m.MealType === mt ? { ...m, FoodItems: fn(m.FoodItems) } : m) } : prev);
@@ -902,9 +835,21 @@ function TemplatesDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={v => { if (!v) onClose(); }}>
-        <DialogContent className="sm:max-w-lg w-full max-h-[85dvh] overflow-hidden flex flex-col p-0">
-          {mode === "list" ? (
+      <Dialog open={open} onOpenChange={v=>{if(!v && !saving) browserMeal ? setBrowserMeal(null) : onClose()}}>
+        <DialogContent aria-describedby={undefined} onInteractOutside={e=>e.preventDefault()} onOpenAutoFocus={e=>e.preventDefault()}
+          className={browserMeal?"cf-dialog p-0 flex flex-col gap-0":"mt-editor flex flex-col gap-0 p-0 overflow-hidden"}>
+          {browserMeal ? (
+      <FoodPicker
+        open={!!browserMeal}
+        mealType={browserMeal}
+        foodDb={foodDb}
+        foodDbLoading={foodDbLoading}
+        foodDbError={foodDbError}
+        onClose={() => setBrowserMeal(null)}
+        onConfirm={handleBrowseConfirm}
+      />
+
+          ) : mode === "list" ? (
             <>
               <DialogHeader className="px-5 pt-5 pb-2">
                 <DialogTitle>Template library</DialogTitle>
@@ -981,14 +926,14 @@ function TemplatesDialog({
             <>
               <DialogHeader className="px-5 pt-5 pb-2">
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setMode("list")} className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
+                  <button aria-label="Back to templates" onClick={() => setMode("list")} className="p-1 text-gray-400 hover:text-gray-600 transition-colors">
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <DialogTitle>{tpl.IdTemplate ? "Edit Template" : "New Template"}</DialogTitle>
                 </div>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-3">
-                <div>
+                <div className="mt-fields"><div>
                   <label className="text-xs font-semibold text-gray-600 block mb-1">Template Name *</label>
                   <Input placeholder="e.g. High Protein Day" value={tpl.TemplateName}
                     onChange={e => setTpl(t => t ? { ...t, TemplateName: e.target.value } : t)} className="h-9" />
@@ -998,12 +943,14 @@ function TemplatesDialog({
                   <Input placeholder="e.g. Cutting, Bulking, Maintenance" value={tpl.Category ?? ""}
                     onChange={e => setTpl(t => t ? { ...t, Category: e.target.value } : t)} className="h-9" />
                 </div>
-                <div>
+                </div><div>
                   <label className="text-xs font-semibold text-gray-600 block mb-1">Notes</label>
                   <Input placeholder="Optional notes..." value={tpl.Notes ?? ""}
                     onChange={e => setTpl(t => t ? { ...t, Notes: e.target.value } : t)} className="h-9" />
                 </div>
 
+                <NutritionStrip values={computeMacros(templateFoods)}/>
+                {templateFoods.some(f=>!hasCalories(f)||!hasMacros(f)) && <p className="mt-warning">Totals are partial. Use library foods with nutrition data for automatic sizing.</p>}
                 {MEAL_TYPES.map(mt => (
                   <MealCard
                     key={mt}
@@ -1019,8 +966,10 @@ function TemplatesDialog({
                   />
                 ))}
 
+              </div>
+              <div className="mt-save">
                 <button onClick={handleSaveTemplate} disabled={saving}
-                  className="w-full h-12 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
+                  className="w-full h-12 rounded-xl bg-teal-800 hover:bg-teal-900 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50 shadow-md">
                   {saving ? "Saving…" : <><Check className="h-4 w-4" /> Save Template</>}
                 </button>
               </div>
@@ -1029,15 +978,6 @@ function TemplatesDialog({
         </DialogContent>
       </Dialog>
 
-      <FoodBrowserDialog
-        open={!!browserMeal}
-        mealType={browserMeal}
-        foodDb={foodDb}
-        foodDbLoading={foodDbLoading}
-        foodDbError={foodDbError}
-        onClose={() => setBrowserMeal(null)}
-        onConfirm={handleBrowseConfirm}
-      />
     </>
   );
 }
@@ -1271,24 +1211,48 @@ export default function AdminMealPlanPage() {
   const planMacros = React.useMemo(() => plan ? computeMacros(plan.Meals.flatMap(m => m.FoodItems)) : null, [plan]);
 
   // ── coach-set calorie / macro target (from the client's diet plan) ──
-  const { data: dietTargetRow } = useQuery<IdDietPlan | null>({
+  const { data: dietTargetRow, isLoading:targetLoading, isError:targetError, refetch:reloadTarget } = useQuery<IdDietPlan | null>({
     queryKey: ["meal-plan-diet-target", selectedUserId],
     enabled: !!selectedUserId,
     queryFn: async () => {
       try {
         const res = await getDietPlan({ IdUser: selectedUserId! }) as { data: { data: IdDietPlan[] } };
         const rows = Array.isArray(res.data?.data) ? res.data.data : [];
-        return rows.length > 0 ? rows[0] : null;
-      } catch {
-        return null; // 404 → client has no diet plan yet
+        const row = rows[0];
+        if (!row) return null;
+        // Some database drivers return JSON columns as strings.
+        const raw: unknown = row.Targets;
+        if (typeof raw !== "string") return row;
+        const parsed = JSON.parse(raw);
+        if (parsed != null && (typeof parsed !== "object" || Array.isArray(parsed))) {
+          throw new Error("Invalid client targets");
+        }
+        return {...row, Targets:parsed};
+      } catch (error) {
+        if ((error as {response?:{status:number}})?.response?.status===404) return null;
+        throw error;
       }
     },
   });
   const nutritionTarget: NutritionTarget | undefined = dietTargetRow?.Targets?.nutrition;
-  const targetGrams = React.useMemo(
-    () => nutritionTarget ? macroGrams(nutritionTarget.calories, nutritionTarget) : null,
-    [nutritionTarget]
-  );
+  const [beforeFit,setBeforeFit]=useState<IMealPlan|null>(null);
+  const [fitMessage,setFitMessage]=useState("");
+  const adjustPortions=(draft:IMealPlan,target:NutritionTarget)=>{
+    const result=fitMealPlan(draft,target);
+    setBeforeFit(result.plan===draft?null:draft);
+    const totals=computeMacros(result.plan.Meals.flatMap(m=>m.FoodItems));
+    const goals=macroGrams(target.calories,target);
+    const gap=Math.max(Math.abs(totals.protein-goals.proteinG),Math.abs(totals.carbs-goals.carbsG),Math.abs(totals.fat-goals.fatG));
+    setFitMessage(result.warning ?? (gap>1
+      ? "Calories adjusted. The current foods leave macro gaps. Review portions and change foods if needed."
+      : "Portions adjusted. Review the draft before saving."));
+    setPlan(result.plan);
+    setRevision(n=>n+1);
+  };
+  useEffect(()=>{
+    setBeforeFit(null);
+    setFitMessage("");
+  },[selectedUserId,selectedDate,fetchedPlan]  );
 
   // Latest weekly measurement for the selected client — BMR drives the target.
   const { data: clientWeeklyMeasurements } = useQuery<IBodyMeasurement[]>({
@@ -1341,7 +1305,9 @@ export default function AdminMealPlanPage() {
       fd.append("Target", JSON.stringify(mergedTargets));
       return addDietPlan(fd);
     },
-    onSuccess: () => {
+    onSuccess: (_,nextTarget) => {
+      if(nextTarget && plan && !viewMode && plan.Meals.some(m=>m.FoodItems.length)) adjustPortions(beforeFit ? {...plan,Meals:beforeFit.Meals} : plan,nextTarget);
+      if(!nextTarget){setBeforeFit(null);setFitMessage("")}
       queryClient.invalidateQueries({ queryKey: ["meal-plan-diet-target", selectedUserId] });
       queryClient.invalidateQueries({ queryKey: ["dietPlan", selectedUserId] });
       setTargetDialogOpen(false);
@@ -1426,6 +1392,7 @@ export default function AdminMealPlanPage() {
     onSuccess: (_, savedPlan) => {
       queryClient.invalidateQueries({ queryKey: ["meal-plan-admin", selectedUserId] });
       toast.success(isNewPlan ? "Meal plan created!" : "Meal plan updated!");
+      setBeforeFit(null);setFitMessage("");
       setSavedSnapshot(planSnapshot(savedPlan));
       setIsNewPlan(false);
       setSaveRangeOpen(false);
@@ -1475,6 +1442,7 @@ export default function AdminMealPlanPage() {
   // Copy foods into the local editor. Only the normal Save flow writes a client plan.
   const handleApplyTemplate = (tpl: IMealPlanTemplate) => {
     if (!plan || planLoading || planError || !selectedUserId) return;
+    if(targetLoading || targetError){toast.error("Check the client target before applying a template.");return;}
     if (foodCount && !window.confirm("Replace the meals in this draft? The saved plan stays unchanged until you save.")) return;
     const newPlan: IMealPlan = {
       ...plan,
@@ -1510,12 +1478,12 @@ export default function AdminMealPlanPage() {
       }),
     };
     autoSwitchedRef.current = true;
-    setPlan(newPlan);
+    if(nutritionTarget) adjustPortions(newPlan,nutritionTarget);
+    else {setPlan(newPlan);setRevision(n=>n+1)}
     setTemplatesOpen(false);
     setSettingsOpen(false);
     setViewMode(false);
     setChoosing(false);
-    setRevision(n => n + 1);
     editor.current?.scrollTo(0,0);
     toast.success("Editable copy loaded. Save when ready.");
   };
@@ -1525,6 +1493,7 @@ export default function AdminMealPlanPage() {
     onSuccess: (_, savedPlan) => {
       queryClient.invalidateQueries({ queryKey: ["meal-plan-admin", selectedUserId, selectedDate] });
       toast.success("Plan created for this day only!");
+      setBeforeFit(null);setFitMessage("");
       setSavedSnapshot(planSnapshot(savedPlan));
       setIsNewPlan(false);
       setIsRangePlan(false);
@@ -1535,9 +1504,11 @@ export default function AdminMealPlanPage() {
   });
 
   // ── plan editing helpers ──────────────────────────────────────
-  const updateMealFoods = (mt: MealType, fn: (items: IMealFoodItem[]) => IMealFoodItem[]) =>
+  const updateMealFoods = (mt: MealType, fn: (items: IMealFoodItem[]) => IMealFoodItem[]) => {
+    setBeforeFit(null);setFitMessage("");
     setPlan(prev => prev ? { ...prev, Meals: prev.Meals.map(m => m.MealType === mt ? { ...m, FoodItems: fn(m.FoodItems) } : m) } : prev);
 
+  };
   const handleBrowseConfirm = (mt: MealType, newItems: Omit<IMealFoodItem, "IdFoodItem" | "IdMeal">[]) => {
     updateMealFoods(mt, existing => {
       const base = existing.length;
@@ -1638,22 +1609,15 @@ export default function AdminMealPlanPage() {
         </div>
         <PlannerClient meals selected={selectedUserId} clients={clientList} onPick={pickClient} date={selectedDate} guard={guardedNavigate}/>
       </header>
-      {selectedUserId && <div className="cp-date px-4 pt-3">
-        {/* date navigation strip */}
-        <div className="pb-3">
-          <div className="flex items-center gap-2">
-            <button onClick={() => shiftDate(-1)} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors flex-shrink-0">
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <div className="flex-1">
+      {selectedUserId && <div className="cp-date meal-date">
+        <div className="meal-date-inner">
+          <button aria-label="Previous day" onClick={()=>shiftDate(-1)}><ChevronLeft size={17}/></button>
               <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                 <PopoverTrigger asChild>
-                  <button
-                    type="button"
-
-                    className="w-full h-9 rounded-xl border border-gray-200 bg-gray-50 text-sm text-center font-semibold text-gray-800 px-3 flex items-center justify-center gap-2 hover:bg-gray-100 transition-colors">
-                    <CalendarDays className="h-3.5 w-3.5 text-orange-500 flex-shrink-0" />
-                    {moment(selectedDate, "DD-MM-YYYY").format("ddd, MMM D YYYY")}
+                  <button type="button" className="meal-day">
+                    <CalendarDays size={17}/>
+                    {moment(selectedDate,"DD-MM-YYYY").format("ddd, D MMM YYYY")}
+                    <ChevronDown size={14}/>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0 z-[100]" align="center">
@@ -1671,19 +1635,8 @@ export default function AdminMealPlanPage() {
                   />
                 </PopoverContent>
               </Popover>
-            </div>
-            <button onClick={() => shiftDate(1)} className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 transition-colors flex-shrink-0">
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-          {!isToday && (
-            <button
-              onClick={() => guardedNavigate(() => setSelectedDate(todayStr()))}
-              className="mt-1.5 w-full text-[11px] font-semibold text-orange-500 hover:text-orange-600 flex items-center justify-center gap-1 py-1 transition-colors"
-            >
-              ↩ Jump to today
-            </button>
-          )}
+          <button aria-label="Next day" onClick={()=>shiftDate(1)}><ChevronRight size={17}/></button>
+          <button className="meal-today" disabled={isToday} onClick={()=>guardedNavigate(()=>setSelectedDate(todayStr()))}>Today</button>
         </div>
       </div>}
       {/* ══════════════════════════════════════════════════════════
@@ -1708,10 +1661,11 @@ export default function AdminMealPlanPage() {
         ) : plan ? (
           <div className="px-4 pt-4 space-y-3">
 
+            {targetError && <button className="mt-warning" onClick={()=>reloadTarget()}>Couldn’t load nutrition targets. Retry</button>}
             {showPicker && <section className="mp-picker">
               <div className="mp-heading">
                 <div><h2>{foodCount ? "Replace meals from a template" : "Start with a template"}</h2>
-                  <p>Edit a copy for this client. The original stays unchanged.</p></div>
+                  <p>{nutritionTarget?"Portions will adjust to "+nutritionTarget.calories+" kcal and the client’s macro targets.":"Edit a copy for this client. The original stays unchanged."}</p></div>
                 <button onClick={()=>setChoosing(false)}>{hasChanges || !isNewPlan ? "Keep current plan" : "Start from scratch"}</button>
               </div>
               {loadingTemplates ? <p>Loading templates…</p> : templateError ?
@@ -1732,7 +1686,7 @@ export default function AdminMealPlanPage() {
                         <details><summary>Preview meals</summary>
                           {meals.map(m=><p key={m.MealType}><strong>{m.MealType}</strong> · {m.FoodItems.map(f=>f.FoodName+" ("+f.PlannedQty+" "+f.Unit+")").join(", ")}</p>)}
                         </details>
-                        <button disabled={!foods.length} onClick={()=>handleApplyTemplate(t)}>Use &amp; customize</button>
+                        <button disabled={!foods.length||targetLoading||targetError} onClick={()=>handleApplyTemplate(t)}>Use &amp; customize</button>
                       </article>;
                     })}
                   </div>
@@ -1748,7 +1702,7 @@ export default function AdminMealPlanPage() {
               {!viewMode && <div className="cp-actions">
                 {!showPicker && <button onClick={()=>{setFilter("");setChoosing(true);editor.current?.scrollTo(0,0)}}><LayoutGrid size={16}/>Use template</button>}
                 <button onClick={()=>{setChoosing(false);setSettingsOpen(s=>!s)}} aria-expanded={settingsOpen}><Settings2 size={16}/> Details &amp; repeat</button>
-                {!nutritionTarget && <button onClick={openTargetDialog}>Set targets</button>}
+
               </div>}
             </section>
 
@@ -1833,86 +1787,31 @@ export default function AdminMealPlanPage() {
         </div>
       )}
 
-            {/* ── calorie / macro target vs plan (when the coach has set one) ── */}
-            {nutritionTarget && targetGrams && (() => {
-              const actual = viewMode ? consumedMacros : planMacros;
-              const rows = [
-                { label: viewMode ? "Calories eaten" : "Calories", actual: actual?.kcal ?? 0, target: nutritionTarget.calories, unit: "" },
-                { label: "Protein", actual: actual?.protein ?? 0, target: targetGrams.proteinG, unit: "g" },
-                { label: "Carbs",   actual: actual?.carbs ?? 0,   target: targetGrams.carbsG,   unit: "g" },
-                { label: "Fat",     actual: actual?.fat ?? 0,     target: targetGrams.fatG,     unit: "g" },
-              ];
-              return (
-                <div className="bg-white rounded-2xl border border-gray-100 px-4 py-3 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wide flex items-center gap-1">
-                      <Flame className="h-3 w-3 text-orange-500" /> {viewMode ? "Eaten vs target" : "Planned vs target"}
-                    </p>
-                    <button
-                      onClick={openTargetDialog}
-                      className="text-[10px] font-semibold text-orange-500 hover:text-orange-600 flex items-center gap-0.5"
-                    >
-                      <Pencil className="h-2.5 w-2.5" /> Edit
-                    </button>
-                  </div>
-                  {nutritionTarget.basisDate && (
-                    <p className="text-[10px] text-gray-400 -mt-1.5">
-                      {nutritionTarget.basisDate === REGISTRATION_BASIS ? "registration measurements" : `weekly update ${nutritionTarget.basisDate}`}{nutritionTarget.basisWeight ? ` · ${nutritionTarget.basisWeight} kg` : ""}
-                    </p>
-                  )}
-                  {rows.map(r => {
-                    const status = targetStatus(r.actual, r.target);
-                    const pct = r.target > 0 ? Math.round((r.actual / r.target) * 100) : 0;
-                    const barColor = status === "on" ? "bg-green-500" : status === "near" ? "bg-amber-500" : "bg-red-500";
-                    const txtColor = status === "on" ? "text-green-600" : status === "near" ? "text-amber-600" : "text-red-600";
-                    return (
-                      <div key={r.label}>
-                        <div className="flex items-center justify-between text-xs mb-0.5">
-                          <span className="text-gray-500">{r.label}</span>
-                          <span className="font-semibold">
-                            <span className={txtColor}>{r.actual}{r.unit}</span>
-                            <span className="text-gray-300"> / </span>
-                            <span className="text-gray-500">{r.target}{r.unit}</span>
-                          </span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
-                          <div className={`h-full ${barColor} rounded-full transition-all`} style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
+            <section className="mt-nutrition">
+              <header>
+                <h2>{viewMode?"Eaten today":"Daily nutrition"}</h2>
+                {!targetError && <button disabled={targetLoading} onClick={openTargetDialog}>
+                  {targetLoading?"Loading target…":nutritionTarget?"Edit targets":"Set targets"}
+                </button>}
+              </header>
+              {nutritionTarget && <p className="mt-caption">
+                Target · {nutritionTarget.proteinPct}% protein · {nutritionTarget.carbsPct}% carbs · {nutritionTarget.fatPct}% fat
+                {nutritionTarget.basisDate && " · "+(nutritionTarget.basisDate===REGISTRATION_BASIS?"Registration":"Update "+nutritionTarget.basisDate)}
+                {nutritionTarget.basisWeight ? " · "+nutritionTarget.basisWeight+" kg":""}
+              </p>}
+              <NutritionStrip values={(viewMode?consumedMacros:planMacros)??computeMacros([])} target={nutritionTarget}/>
+              {plan.Meals.some(m=>m.FoodItems.some(f=>!hasMacros(f)||!hasCalories(f))) &&
+                <p className="mt-warning">Partial totals. Check nutrition data and units for custom foods.</p>}
+              {!viewMode && nutritionTarget && foodCount>0 && <>
+                {fitMessage && <p role="status" className="mt-caption">{fitMessage}</p>}
+                <div className="mt-controls">
+                  <button onClick={()=>adjustPortions(beforeFit ? {...plan,Meals:beforeFit.Meals} : plan,nutritionTarget)}>Adjust portions to targets</button>
+                  {beforeFit && <button onClick={()=>{setPlan({...plan,Meals:beforeFit.Meals});setBeforeFit(null);setFitMessage("");setRevision(n=>n+1)}}>Undo adjustment</button>}
                 </div>
-              );
-            })()}
+              </>}
+            </section>
 
-            {/* ── plain macro summary (no target set, foods exist) ── */}
-            {!nutritionTarget && planMacros && planMacros.kcal > 0 && (
-              <div className="bg-white rounded-2xl border border-gray-100 px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-center">
-                    <p className="text-lg font-extrabold text-gray-800">{planMacros.kcal}</p>
-                    <p className="text-[10px] text-gray-400 font-semibold uppercase">kcal</p>
-                  </div>
-                  <div className="w-px h-8 bg-gray-100" />
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-red-500">{planMacros.protein}g</p>
-                    <p className="text-[10px] text-gray-400 font-semibold uppercase">Protein</p>
-                  </div>
-                  <div className="w-px h-8 bg-gray-100" />
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-amber-500">{planMacros.carbs}g</p>
-                    <p className="text-[10px] text-gray-400 font-semibold uppercase">Carbs</p>
-                  </div>
-                  <div className="w-px h-8 bg-gray-100" />
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-purple-500">{planMacros.fat}g</p>
-                    <p className="text-[10px] text-gray-400 font-semibold uppercase">Fat</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <h2 className="text-sm font-bold text-slate-700">{viewMode ? "Meal progress" : "Meals & portions"}</h2>
+            <div className="meal-section"><h2>{viewMode ? "Meal progress" : "Meals & portions"}</h2><span>{plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} planned</span></div>
             {MEAL_TYPES.map(mt => (
               <MealCard
                 key={[selectedUserId,selectedDate,revision,mt].join("-")}
@@ -2054,8 +1953,9 @@ export default function AdminMealPlanPage() {
 
       <MobileAdminNav onNavAttempt={handleNavAttempt} />
 
-      {/* ── Food Browser Dialog ───────────────────────────────────── */}
-      <FoodBrowserDialog
+      <Dialog open={!!browserMeal} onOpenChange={v=>{if(!v)setBrowserMeal(null)}}>
+        <DialogContent aria-describedby={undefined} className="cf-dialog p-0 flex flex-col gap-0 overflow-hidden">
+      <FoodPicker
         open={!!browserMeal}
         mealType={browserMeal}
         foodDb={allFoods}
@@ -2064,6 +1964,8 @@ export default function AdminMealPlanPage() {
         onClose={() => setBrowserMeal(null)}
         onConfirm={handleBrowseConfirm}
       />
+        </DialogContent>
+      </Dialog>
 
       {/* ── Copy Dialog ───────────────────────────────────────────── */}
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
@@ -2101,7 +2003,7 @@ export default function AdminMealPlanPage() {
       <TemplatesDialog
         open={templatesOpen}
         templates={templates}
-        canApply={!!plan && !planLoading && !planError && !viewMode}
+        canApply={!!plan && !planLoading && !planError && !viewMode && !targetLoading && !targetError}
         saving={createTemplateMut.isPending || updateTemplateMut.isPending}
         foodDb={allFoods}
         foodDbLoading={foodDbLoading}
@@ -2227,6 +2129,7 @@ export default function AdminMealPlanPage() {
               Calorie &amp; Macro Target{selectedClient ? ` — ${selectedClient.FirstName} ${selectedClient.LastName}` : ""}
             </DialogTitle>
           </DialogHeader>
+          {!viewMode && foodCount>0 && <p className="mt-caption">Saving a target adjusts the draft portions. Review and save the meal plan separately.</p>}
           <CalorieMacroTargetCard
             bare
             bmr={bmrBasis.bmr}

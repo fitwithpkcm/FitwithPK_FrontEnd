@@ -1,3 +1,4 @@
+import { FoodIcon, FoodNutrition } from "../../components/checkins/FoodDisplay";
 import { usePendingLogs } from "../../hooks/use-pending-logs";
 import { mergeEntries, requireSaved } from "../../lib/tracking";
 "use client";
@@ -117,27 +118,13 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
         : "bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700"
     }`}>
     <div className="flex items-center gap-3">
-      {/* Food details */}
-      <div className="flex-1 min-w-0">
-        <p className={`text-sm font-medium break-words ${
-          item.isConsumed
-            ? "text-green-800 dark:text-green-200 "
-            : "text-gray-800 dark:text-gray-200"
-        }`}>
-          {item.FoodName}
-        </p>
-        <p className="text-[10px] text-gray-400 dark:text-gray-500">
-          Planned: {Number(item.PlannedQty)} {item.Unit}
-        </p>
-        {(() => {
-          const macros = macroSummary(item.PlannedQty, item.CaloriesPer100g, item.ProteinPer100g, item.CarbsPer100g, item.FatPer100g);
-          return macros ? (
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">{macros}</p>
-          ) : null;
-        })()}
-        {(foodNote || item.Notes) && (
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 italic mt-0.5">{foodNote || item.Notes}</p>
-        )}
+      <div className="meal-identity flex-1 min-w-0">
+        <FoodIcon name={item.FoodName} category={item.Category}/>
+        <div className="client-food-name">
+          <strong>{item.FoodName}</strong>
+          <span>Planned · {Number(item.PlannedQty)} {item.Unit}</span>
+          {(foodNote || item.Notes) && <p>{foodNote || item.Notes}</p>}
+        </div>
       </div>
 
       {/* Consumed qty (visible when checked) */}
@@ -188,6 +175,8 @@ function FoodItemRow({ item, isSaving, readOnly, foodNote, onToggle, onQtyChange
         </button>
       )}
     </div>
+
+    <FoodNutrition food={item}/>
 
     {/* Replacement food — optional admin-defined substitute */}
     {hasAlt && (
