@@ -33,7 +33,7 @@
 .meal-panel .meal-heading .meal-symbol,.meal-toggle .meal-icon,.meal-toggle .meal-count {
   background:#ffffff20;color:white
 }
-.meal-heading .meal-title span,.meal-heading .meal-energy small,
+.meal-heading .meal-title span,.meal-heading .meal-heading-calories small,
 .meal-toggle .meal-name small,.meal-toggle .meal-pct {color:#dcf6ef}
 .meal-heading .meal-custom {color:white}
 .meal-heading .meal-custom:hover {background:#ffffff20}

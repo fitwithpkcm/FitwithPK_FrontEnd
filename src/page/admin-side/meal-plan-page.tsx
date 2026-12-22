@@ -628,7 +628,7 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
             {hasLogs && " · "+consumedCnt+"/"+foodItems.length+" eaten"}
           </span>
         </div>
-        {!!foodItems.length && <span className="meal-energy">{macros.kcal} <small>kcal</small></span>}
+        {!!foodItems.length && <span className="meal-heading-calories">{macros.kcal} <small>kcal</small></span>}
         {!viewMode && <div className="meal-buttons">
           {!showManual && <button className="meal-custom" title="Add custom food" aria-label={"Add custom food to "+meta.label} onClick={()=>setShowManual(true)}><Pencil size={14}/><span>Custom</span></button>}
           <button className="meal-add" aria-label={"Add foods to "+meta.label} onClick={handleBrowseClick}><Plus size={16}/>Add food</button>
@@ -1067,11 +1067,11 @@ export default function AdminMealPlanPage() {
   const [isNewPlan, setIsNewPlan] = useState(true);
   const [viewMode,  setViewMode]  = useState(false);
   const editor = useRef<HTMLElement>(null);
-  const [choosing,setChoosing] = useState<boolean | null>(null);
+  const [preview,setPreview] = useState<IMealPlanTemplate | null>(null);
   const [revision,setRevision] = useState(0);
   const [filter,setFilter] = useState("");
   useEffect(()=>{
-    setChoosing(null);
+    setPreview(null);
     setFilter("");
     setSettingsOpen(false);
     editor.current?.scrollTo(0,0);
@@ -1483,7 +1483,7 @@ export default function AdminMealPlanPage() {
     setTemplatesOpen(false);
     setSettingsOpen(false);
     setViewMode(false);
-    setChoosing(false);
+    setPreview(null);
     editor.current?.scrollTo(0,0);
     toast.success("Editable copy loaded. Save when ready.");
   };
@@ -1572,7 +1572,7 @@ export default function AdminMealPlanPage() {
   };
 
   // date navigation helpers
-  const showPicker = !viewMode && (choosing ?? (isNewPlan && !hasChanges));
+  const previewFoods = preview?.Meals.flatMap(m=>m.FoodItems) ?? [];
   const matches = templates.filter(t=>[t.TemplateName,t.Category,...t.Meals.flatMap(m=>m.FoodItems.map(f=>f.FoodName))]
     .join(" ").toLowerCase().includes(filter.trim().toLowerCase()));
   const shiftDate = (days: number) =>
@@ -1662,36 +1662,6 @@ export default function AdminMealPlanPage() {
           <div className="px-4 pt-4 space-y-3">
 
             {targetError && <button className="mt-warning" onClick={()=>reloadTarget()}>Couldn’t load nutrition targets. Retry</button>}
-            {showPicker && <section className="mp-picker">
-              <div className="mp-heading">
-                <div><h2>{foodCount ? "Replace meals from a template" : "Start with a template"}</h2>
-                  <p>{nutritionTarget?"Portions will adjust to "+nutritionTarget.calories+" kcal and the client’s macro targets.":"Edit a copy for this client. The original stays unchanged."}</p></div>
-                <button onClick={()=>setChoosing(false)}>{hasChanges || !isNewPlan ? "Keep current plan" : "Start from scratch"}</button>
-              </div>
-              {loadingTemplates ? <p>Loading templates…</p> : templateError ?
-                <button onClick={()=>refetchTemplates()}>Retry loading templates</button> :
-                !templates.length ? <button onClick={()=>setTemplatesOpen(true)}>+ Create your first template</button> :
-                <>
-                  <Input type="search" aria-label="Search templates" placeholder="Search by template, category or food" value={filter} onChange={e=>setFilter(e.target.value)}/>
-                  <div className="mp-results">
-                    {!matches.length && <p>No matching templates. Try another food or name.</p>}
-                    {matches.map(t=>{
-                      const meals=t.Meals.filter(m=>m.FoodItems.length);
-                      const foods=meals.flatMap(m=>m.FoodItems);
-                      const calories=computeMacros(foods).kcal;
-                      return <article key={t.IdTemplate}>
-                        <span>{t.Category || "Daily plan"}</span>
-                        <h3>{t.TemplateName}</h3>
-                        <p>{meals.length} meals · {foods.length} foods{calories>0 && " · "+calories+" kcal"}</p>
-                        <details><summary>Preview meals</summary>
-                          {meals.map(m=><p key={m.MealType}><strong>{m.MealType}</strong> · {m.FoodItems.map(f=>f.FoodName+" ("+f.PlannedQty+" "+f.Unit+")").join(", ")}</p>)}
-                        </details>
-                        <button disabled={!foods.length||targetLoading||targetError} onClick={()=>handleApplyTemplate(t)}>Use &amp; customize</button>
-                      </article>;
-                    })}
-                  </div>
-                </>}
-            </section>}
             <section className="cp-summary">
               <small>{viewMode?"Food log":hasChanges?"Unsaved changes":isNewPlan?"New diet plan":"Saved plan"}</small>
               <h2>{plan.PlanName || "Daily meal plan"}</h2>
@@ -1700,12 +1670,29 @@ export default function AdminMealPlanPage() {
                 {adherence && " · "+adherence.pct+"% adherence"}
               </p>
               {!viewMode && <div className="cp-actions">
-                {!showPicker && <button onClick={()=>{setFilter("");setChoosing(true);editor.current?.scrollTo(0,0)}}><LayoutGrid size={16}/>Use template</button>}
-                <button onClick={()=>{setChoosing(false);setSettingsOpen(s=>!s)}} aria-expanded={settingsOpen}><Settings2 size={16}/> Details &amp; repeat</button>
+                <button onClick={()=>{setFilter("");setSettingsOpen(s=>!s)}} aria-expanded={settingsOpen}><Settings2 size={16}/> Details &amp; repeat</button>
 
               </div>}
             </section>
 
+            {settingsOpen && !viewMode && <section className="mp-picker">
+              <div className="mp-heading">
+                <div><h2>{foodCount ? "Replace meals from a template" : "Start with a template"}</h2>
+                  <p>{nutritionTarget?"Portions will adjust to "+nutritionTarget.calories+" kcal and the client’s macro targets.":"Edit a copy for this client. The original stays unchanged."}</p></div>
+              </div>
+              {loadingTemplates ? <p>Loading templates…</p> : templateError ?
+                <button onClick={()=>refetchTemplates()}>Retry loading templates</button> :
+                !templates.length ? <button onClick={()=>setTemplatesOpen(true)}>+ Create your first template</button> :
+                <>
+                  <Input type="search" aria-label="Search templates" placeholder="Search by template, category or food" value={filter} onChange={e=>setFilter(e.target.value)}/>
+                  <div className="mp-template-list">
+                    {!matches.length && <p>No matching templates. Try another food or name.</p>}
+                    {matches.map(t=><button key={t.IdTemplate} aria-haspopup="dialog" onClick={()=>setPreview(t)}>
+                      <span>{t.TemplateName}</span><span aria-hidden="true">›</span>
+                    </button>)}
+                  </div>
+                </>}
+            </section>}
       {settingsOpen && plan && !viewMode && (
         <div className="cp-settings bg-white border-b border-gray-100 px-4 py-4 space-y-3">
           <div className="flex justify-between items-center"><strong>Plan details &amp; schedule</strong><button className="text-teal-700 font-semibold" onClick={()=>setSettingsOpen(false)}>Done</button></div>
@@ -1997,6 +1984,33 @@ export default function AdminMealPlanPage() {
             </Button>
           </DialogFooter>
         </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!preview} onOpenChange={open=>{if(!open)setPreview(null)}}>
+        {preview && <DialogContent aria-describedby={undefined} className="w-[94vw] sm:max-w-lg max-h-[85dvh] overflow-y-auto [overflow-wrap:anywhere]">
+          <DialogHeader>
+            <DialogTitle className="px-5">{preview.TemplateName}</DialogTitle>
+            <p className="text-sm text-gray-600">{preview.Category || "Daily plan"} · {previewFoods.length} foods</p>
+          </DialogHeader>
+          {preview.Notes && <p className="text-sm whitespace-pre-wrap">{preview.Notes}</p>}
+          <NutritionStrip values={computeMacros(previewFoods)}/>
+          {previewFoods.some(food=>!hasMacros(food)||!hasCalories(food)) && <p className="mt-warning">Some foods have incomplete nutrition data.</p>}
+          {preview.Meals.filter(meal=>meal.FoodItems.length).map(meal=>
+            <section key={meal.MealType} className="text-sm">
+              <h3 className="font-semibold text-teal-800">{meal.MealType}</h3>
+              <ul className="divide-y">
+                {meal.FoodItems.map((food,i)=><li key={i} className="py-2">
+                  <strong>{food.FoodName}</strong> · {food.PlannedQty} {food.Unit}
+                  {food.Notes && <p className="text-gray-600">{food.Notes}</p>}
+                  {food.Alternatives?.map((alt,j)=><p key={j} className="text-gray-600">Or {alt.FoodName} {alt.PlannedQty} {alt.Unit}</p>)}
+                </li>)}
+              </ul>
+            </section>)}
+          {!previewFoods.length && <p>This template has no foods yet.</p>}
+          {nutritionTarget && <p className="text-sm">Portions will adjust to the client’s targets when applied.</p>}
+          <button className="rounded-xl bg-teal-800 py-3 text-white font-semibold disabled:opacity-50"
+            disabled={!previewFoods.length||targetLoading||targetError} onClick={()=>handleApplyTemplate(preview)}>Use &amp; customize</button>
+        </DialogContent>}
       </Dialog>
 
       {/* ── Meal Plan Templates Dialog ────────────────────────────── */}
