@@ -334,15 +334,6 @@
 .mt-warning,.mt-caption {font-size:13px;color:#496563;line-height:1.5}
 .mt-warning {background:#fff4dc;color:#814800;border-radius:10px;padding:10px}
 
-
-
-
-
-
-
-
-
-
 @media(max-width:680px){
   .mt-totals {grid-template-columns:repeat(2,minmax(0,1fr))}
   .mt-fields {grid-template-columns:1fr}
@@ -363,10 +354,8 @@
 .meal-section span,.meal-title span,.meal-product p,.meal-missing {font-size:12px;color:#586f74}
 .meal-panel {background:white;color:#142f36;border:1px solid #dfe9e7;border-radius:18px;box-shadow:0 3px 8px #18372e04;container-type:inline-size}
 .meal-heading {padding:16px 20px;gap:12px}
-.meal-symbol {width:42px;height:42px;flex:none;justify-content:center;border-radius:14px;background:#fff2db;color:#a9600b}
-[data-meal=Lunch] .meal-symbol {color:#087357;background:#def6ec}
-[data-meal=Snack] .meal-symbol {color:#ad4755;background:#ffebed}
-[data-meal=Dinner] .meal-symbol {color:#5953aa;background:#efedff}
+.meal-symbol {width:42px;height:42px;flex:none;justify-content:center;border-radius:14px;}
+
 .meal-title {flex:1}
 .meal-title h3 {font-size:17px;font-weight:700;letter-spacing:-.025em;line-height:1.25}
 .meal-title span {display:block;margin-top:3px}
