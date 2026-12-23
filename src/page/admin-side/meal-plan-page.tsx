@@ -112,76 +112,58 @@ function AlternativesEditor({ foodDb, alternatives, onAdd, onQtyChange, onUnitCh
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const results = search.trim()
-    ? foodDb.filter(f =>
-        f.name.toLowerCase().includes(search.trim().toLowerCase()) &&
-        !alternatives.some(a => a.name === f.name)
-      ).slice(0, 6)
-    : [];
+  const query = search.trim().toLowerCase();
+  const results = open ? foodDb.filter(f =>
+    f.name.toLowerCase().includes(query) && !alternatives.some(a => a.name === f.name)
+  ) : [];
+  const closeSearch = () => { setOpen(false); setSearch(""); };
 
   return (
-    <div className="space-y-1">
+    <div className="swap-editor">
       {alternatives.map((alt, idx) => (
-        <div key={idx} className="flex items-center gap-1.5 flex-wrap">
-          <Repeat2 className="h-3 w-3 text-blue-500 flex-shrink-0" />
-          <span className="text-[10px] bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-1.5 py-0.5 rounded-full truncate max-w-[120px]">
-            {alt.name}
-          </span>
-          <Input
-            type="number"
-            value={alt.qty}
-            onChange={e => onQtyChange(idx, e.target.value)}
-            min="0"
-            step="any"
-            className="w-14 h-6 text-xs text-center px-1 bg-white dark:bg-gray-800 border-blue-200 dark:border-blue-800"
-          />
-          <select
-            value={alt.unit}
-            onChange={e => onUnitChange(idx, e.target.value)}
-            className="h-6 rounded-md border border-blue-200 dark:border-blue-800 bg-white dark:bg-gray-800 text-[10px] px-1 text-gray-900 dark:text-gray-100"
-          >
-            {COMMON_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
-          </select>
-          <button onClick={() => onRemove(idx)} className="text-red-400 hover:text-red-600 flex-shrink-0">
-            <X className="h-3 w-3" />
-          </button>
+        <div className="swap-card" key={alt.name}>
+          <div className="swap-name">
+            <Repeat2 size={16}/>
+            <strong>{alt.name}</strong>
+            <button type="button" aria-label={"Remove replacement "+alt.name} onClick={()=>onRemove(idx)}><Trash2 size={16}/></button>
+          </div>
+          <div className="swap-fields">
+            <label>Quantity
+              <input type="number" inputMode="decimal" min="0" step="any" value={alt.qty}
+                onChange={e=>onQtyChange(idx,e.target.value)}/>
+            </label>
+            <label>Unit
+              <select value={alt.unit} onChange={e=>onUnitChange(idx,e.target.value)}>
+                {COMMON_UNITS.map(u=><option key={u}>{u}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
       ))}
-
       {!open ? (
-        <button
-          onClick={() => setOpen(true)}
-          className="meal-swap-action"
-        >
-          <Repeat2 className="h-3 w-3" /> {alternatives.length > 0 ? "Add another replacement" : "Add replacement"}
+        <button type="button" onClick={()=>setOpen(true)} className="meal-swap-action">
+          <Repeat2 size={15}/> {alternatives.length ? "Add another replacement" : "Add replacement"}
         </button>
       ) : (
-        <div className="relative">
-          <div className="flex items-center gap-1">
-            <Input
-              autoFocus
-              placeholder="Search replacement food…"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="h-7 text-xs flex-1"
-            />
-            <button onClick={() => { setOpen(false); setSearch(""); }} className="text-gray-300 hover:text-gray-500 flex-shrink-0">
-              <X className="h-3.5 w-3.5" />
-            </button>
+        <div className="swap-card" onKeyDown={e=>{
+          if(e.key==="Escape"){e.stopPropagation();closeSearch();}
+        }}>
+          <div className="swap-search">
+            <Search size={17}/>
+            <input autoFocus type="search" aria-label="Search replacement foods" placeholder="Search replacements"
+              value={search} onChange={e=>setSearch(e.target.value)}/>
+            <button type="button" aria-label="Close replacement search" onClick={closeSearch}><X size={18}/></button>
           </div>
-          {results.length > 0 && (
-            <div className="mt-1 max-h-36 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
-              {results.map(f => (
-                <button
-                  key={f.name}
-                  onClick={() => { onAdd(f); setSearch(""); }}
-                  className="w-full text-left px-2 py-1.5 text-xs hover:bg-blue-50 dark:hover:bg-blue-950/30 border-b border-gray-50 dark:border-gray-700 last:border-0"
-                >
-                  {f.name} <span className="text-gray-400">· {f.calories} kcal</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="swap-results">
+            {!results.length && <p role="status">{query?"No matches. Try a different food.":"No other foods available."}</p>}
+            {results.map(f=>(
+              <button type="button" key={f.id ?? f.name} onClick={()=>{onAdd(f);closeSearch();}}>
+                <FoodIcon name={f.name} category={f.category}/>
+                <span>{f.name}<small>{f.category && f.category+" · "}{f.calories} kcal per 100 g</small></span>
+                <Plus size={18}/>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -595,6 +577,7 @@ interface MealCardProps {
 
 function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAddManual, onEditFood, onDeleteFood }: MealCardProps) {
   const meta   = MEAL_META[mealType];
+  const [collapsed,setCollapsed] = useState(false);
   const MealIcon = mealIcons[mealType];
   const [showManual,     setShowManual]     = useState(false);
   const [editingSO,      setEditingSO]      = useState<number | null>(null);
@@ -603,6 +586,7 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
   const manualFormRef = useRef<FoodItemFormHandle>(null);
 
   const handleBrowseClick = () => {
+    setCollapsed(false);
     if (showManual && manualHasData) {
       setBrowseConflict(true);
       return;
@@ -619,25 +603,27 @@ function MealCard({ mealType, foodItems, logs, viewMode, foodDb, onBrowse, onAdd
   const hasLogs     = logs.length > 0 && foodItems.length > 0;
 
   return (
-    <div className="meal-panel" data-meal={mealType}>
+    <div className="meal-panel" data-collapsed={collapsed} data-meal={mealType}>
       <header className="meal-heading">
         <span className="meal-symbol"><MealIcon size={21} strokeWidth={1.8}/></span>
         <div className="meal-title">
-          <h3>{meta.label}</h3>
+          <h3><button type="button" aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}>
+            {meta.label}{collapsed ? <ChevronRight size={15}/> : <ChevronDown size={15}/>}
+          </button></h3>
           <span>{foodItems.length ? foodItems.length+(foodItems.length===1?" food":" foods") : "No foods yet"}
             {hasLogs && " · "+consumedCnt+"/"+foodItems.length+" eaten"}
           </span>
         </div>
         {!!foodItems.length && <span className="meal-heading-calories">{macros.kcal} <small>kcal</small></span>}
         {!viewMode && <div className="meal-buttons">
-          {!showManual && <button className="meal-custom" title="Add custom food" aria-label={"Add custom food to "+meta.label} onClick={()=>setShowManual(true)}><Pencil size={14}/><span>Custom</span></button>}
+          {!showManual && <button className="meal-custom" title="Add custom food" aria-label={"Add custom food to "+meta.label} onClick={()=>{setCollapsed(false);setShowManual(true)}}><Pencil size={14}/><span>Custom</span></button>}
           <button className="meal-add" aria-label={"Add foods to "+meta.label} onClick={handleBrowseClick}><Plus size={16}/>Add food</button>
         </div>}
       </header>
 
       {/* ── food list ── */}
       {(foodItems.length > 0 || showManual) && (
-        <div className="divide-y divide-gray-50">
+        <div hidden={collapsed} className="divide-y divide-gray-50">
           {foodItems.map(item => {
             const log  = item.IdFoodItem != null ? logMap.get(item.IdFoodItem) : undefined;
             const eaten = log?.IsConsumed === 1;
@@ -1068,9 +1054,11 @@ export default function AdminMealPlanPage() {
   const [viewMode,  setViewMode]  = useState(false);
   const editor = useRef<HTMLElement>(null);
   const [preview,setPreview] = useState<IMealPlanTemplate | null>(null);
+  const [mealsOpen,setMealsOpen] = useState(true);
   const [revision,setRevision] = useState(0);
   const [filter,setFilter] = useState("");
   useEffect(()=>{
+    setMealsOpen(true);
     setPreview(null);
     setFilter("");
     setSettingsOpen(false);
@@ -1481,6 +1469,7 @@ export default function AdminMealPlanPage() {
     if(nutritionTarget) adjustPortions(newPlan,nutritionTarget);
     else {setPlan(newPlan);setRevision(n=>n+1)}
     setTemplatesOpen(false);
+    setMealsOpen(true);
     setSettingsOpen(false);
     setViewMode(false);
     setPreview(null);
@@ -1798,7 +1787,12 @@ export default function AdminMealPlanPage() {
               </>}
             </section>
 
-            <div className="meal-section"><h2>{viewMode ? "Meal progress" : "Meals & portions"}</h2><span>{plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} planned</span></div>
+            <h2><button className="meal-section" type="button" aria-expanded={mealsOpen} onClick={()=>setMealsOpen(v=>!v)}>
+              {viewMode ? "Meal progress" : "Meals & portions"}
+              <span>{plan.Meals.filter(m=>m.FoodItems.length).length} of {MEAL_TYPES.length} planned</span>
+              {mealsOpen ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}
+            </button></h2>
+            <div hidden={!mealsOpen} className="space-y-3">
             {MEAL_TYPES.map(mt => (
               <MealCard
                 key={[selectedUserId,selectedDate,revision,mt].join("-")}
@@ -1816,6 +1810,7 @@ export default function AdminMealPlanPage() {
 
             {/* ── extra food logged by client outside the plan ── */}
             <ExtraFoodAdminCard logs={clientExtraFoodLogs} onImageClick={setExtraFoodPreviewImage} />
+            </div>
 
           </div>
         ) : null}

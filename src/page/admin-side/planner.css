@@ -350,7 +350,8 @@
 .meal-day svg:first-child {color:#088070}
 .meal-date .meal-today {position:absolute;right:16px;background:#e6f5f0;color:#08695b;font-size:12px}
 .meal-section {justify-content:space-between;padding:10px 2px 2px;color:#16333a}
-.meal-section h2 {font-size:18px;font-weight:720;letter-spacing:-.03em}
+.meal-section {width:100%;gap:6px;min-height:44px;text-align:left;font-size:18px;font-weight:720;letter-spacing:-.03em}
+.meal-section span {margin-left:auto;white-space:nowrap}
 .meal-section span,.meal-title span,.meal-product p,.meal-missing {font-size:12px;color:#586f74}
 .meal-panel {background:white;color:#142f36;border:1px solid #dfe9e7;border-radius:18px;box-shadow:0 3px 8px #18372e04;container-type:inline-size}
 .meal-heading {padding:16px 20px;gap:12px}
@@ -451,7 +452,39 @@
 .mp-template-list button {display:flex;align-items:center;justify-content:space-between;gap:6px;background:white;border:1px solid #bddcd4;text-align:left;overflow-wrap:anywhere;min-height:44px}
 .mp-template-list button span:last-child {font-size:18px;line-height:1}
 .mp-template-list p {grid-column:1/-1}
-.mt-nutrition .mt-totals {gap:6px}
-.mt-nutrition .mt-totals>div {padding:7px 9px;border-radius:9px}
-.mt-nutrition .mt-totals b {font-size:16px}
-.mt-nutrition .mt-totals progress {height:4px;margin:4px 0}
+
+.mt-nutrition {padding:12px;gap:6px}
+.mt-nutrition .mt-totals {gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(100%,274px),1fr))}
+.mt-nutrition .mt-totals>div {display:grid;grid-template-columns:52px 1fr auto;align-items:baseline;gap:2px 4px;padding:3px 8px;line-height:16px;border-radius:7px}
+.mt-nutrition .mt-totals b {font-size:14px}
+.mt-nutrition .mt-totals small {grid-column:3;grid-row:1;font-size:11px}
+.mt-nutrition .mt-totals progress {grid-column:1/-1;height:3px;margin:0}
+.meal-panel[data-collapsed=true]>.meal-heading {border-radius:17px}
+.meal-heading {position:relative}
+.meal-title button {display:flex;align-items:center;gap:3px;font:inherit;letter-spacing:inherit}
+.meal-title button::after {content:"";position:absolute;inset:0;border-radius:17px}
+.meal-buttons {position:relative}
+@container(max-width:365px){
+  .meal-heading .meal-symbol {display:none}
+  .meal-heading .meal-buttons {margin-left:auto}
+}
+
+.swap-editor {display:grid;gap:8px;margin-top:8px;color:#153a3b;font-size:14px}
+.swap-editor .meal-swap-action {min-height:36px;padding:4px 0;justify-self:start;font-size:13px}
+.swap-card {min-width:0;background:#f1f8f6;border:1px solid #d5e8e3;border-radius:14px;padding:8px 12px 12px}
+.swap-name,.swap-search,.swap-results button {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center;overflow-wrap:anywhere}
+.swap-card svg {color:#087365}
+.swap-name button,.swap-search button {width:38px;height:38px;display:grid;place-items:center}
+.swap-name button svg {color:#a54242}
+.swap-fields {display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.swap-fields label {font-size:12px;color:#42615e;font-weight:600;min-width:0}
+.swap-fields input,.swap-fields select {display:block;width:100%;margin-top:3px;padding:6px 10px;height:40px;border-radius:9px;border:1px solid #c4dcd6;background:white;color:#153a3b;font-size:16px}
+.swap-search {background:white;border:1px solid #bdd8d1;border-radius:10px;padding-left:10px}
+.swap-search:focus-within {border-color:#087365}
+.swap-card .swap-search input {width:100%;min-width:0;border:0;background:transparent;outline:none;font-size:16px;height:42px}
+.swap-results {max-height:min(260px,35dvh);overflow-y:auto;overscroll-behavior:contain}
+.swap-results button {text-align:left;width:100%;padding:10px 4px;font-weight:600}
+.swap-results button+button {border-top:1px solid #d5e8e3}
+.swap-results button:hover {background:#e2f2ed}
+.swap-results small,.swap-results p {display:block;color:#506965;font-size:12px;font-weight:450}
+.swap-results p {padding:12px 0}
