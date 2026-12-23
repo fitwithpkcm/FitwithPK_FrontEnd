@@ -110,10 +110,16 @@
 .home-health-dialog .health-cards h2 svg {background:var(--soft);border-radius:10px;padding:6px;width:32px;height:32px}
 .home-health-dialog .health-cards section:last-child h2 svg {color:#9661df}
 .home-health-toggle {
-  width:100%; padding:14px 18px; text-align:left; color:var(--ink); background:var(--surface);
+  width:100%; padding-inline:18px; text-align:left; color:var(--ink); background:var(--surface);
   border:1px solid #399986; border-radius:20px; box-shadow:0 4px 14px #102f3308
 }
 .home-health-toggle:is(:hover,:focus-within) {border-color:var(--accent)}
+.home-health-toggle > summary {cursor:pointer;padding-block:14px;list-style:none}
+.home-health-toggle > summary::-webkit-details-marker {display:none}
+.home-health-toggle:not([open]) .home-health-content,
+.home-health-toggle:not([open]) .health-collapse,.home-health-toggle[open] .health-expand {display:none}
+.home-health-toggle[open] .ml-auto > svg.lucide-chevron-down {transform:rotate(180deg)}
+.home-health-content {border-top:1px solid var(--edge);padding-bottom:14px}
 .reading-label {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;font-weight:650}
 .home-weight > span:last-child {min-width:0}
 .home-weight > span:last-child > svg {display:block}

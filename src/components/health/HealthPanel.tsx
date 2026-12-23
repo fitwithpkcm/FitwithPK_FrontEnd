@@ -316,12 +316,16 @@ export function HomeHealthPanel({ client, records }: HealthData) {
   const tdee = v.activity ? tdeeFromBmr(bmr, v.activity) : null;
   const screening = waistHipStatus(whr, v.sex);
   return <Dialog>
-    <DialogTrigger asChild>
-      <button type="button" className="home-health-toggle">
-        <span className="flex items-center gap-2 font-bold text-base">
-          <HeartPulse size={20}/> My health
-          <span className="ml-auto flex items-center text-xs font-semibold">View details <ChevronRight size={16}/></span>
+    <details className="home-health-toggle">
+      <summary className="flex items-center gap-2 font-bold text-base">
+        <HeartPulse size={20}/> My health
+        <span className="ml-auto flex items-center gap-1 text-xs font-semibold">
+          <span className="health-expand">Expand</span>
+          <span className="health-collapse">Collapse</span>
+          <ChevronDown size={16}/>
         </span>
+      </summary>
+      <div className="home-health-content">
         <span className="home-weight">
           <span>Starting<strong>{start ? start + " kg" : "—"}</strong></span>
           <span>Current<strong>{current ? current + " kg" : "—"}</strong></span>
@@ -345,8 +349,11 @@ export function HomeHealthPanel({ client, records }: HealthData) {
             </span>)}
         </span>
         {(!bmr || !tdee || !bmi) && <span className="block mt-2 text-xs">Review missing measurements in details</span>}
-      </button>
-    </DialogTrigger>
+        <DialogTrigger className="ml-auto flex items-center gap-1 pt-3 text-sm font-semibold">
+          View details <ChevronRight size={16}/>
+        </DialogTrigger>
+      </div>
+    </details>
     <DialogContent className="home-health-dialog w-[94vw] max-w-3xl rounded-2xl p-0 gap-0">
       <div className="p-4 pr-12 border-b">
         <DialogTitle className="flex items-center gap-2"><HeartPulse size={21} className="text-[var(--accent)]"/>My health</DialogTitle>
