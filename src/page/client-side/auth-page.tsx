@@ -8,7 +8,7 @@ import { validateToken, resetPasswordByEmail } from "../..//services/LoginServic
 import { useQuery } from "@tanstack/react-query";
 import { BASE_URL } from "../../common/Constant";
 import { setBaseUrl } from "../../services/HttpService";
-import { Dumbbell, Zap, TrendingUp, Eye, EyeOff, ChevronLeft, ChevronRight } from "lucide-react";
+import { Dumbbell, Activity, ArrowRight, Eye, EyeOff, ChevronLeft, ChevronRight } from "lucide-react";
 import { InstallAppButton } from "../../components/InstallGuideDialog";
 
 interface UserType {
@@ -97,30 +97,25 @@ export default function AuthPage() {
     setBaseUrl(BASE_URL);
   }, []);
 
-  const { data: userType, refetch } = useQuery<UserType>({
+  // A role from a previous session must never send a signed-out user
+  // back to a dashboard whose route guard will immediately reject them.
+  const { data: userType } = useQuery<UserType>({
     queryKey: ["validateToken"],
     queryFn: async () => {
-      const stored = localStorage.getItem("userData");
-      if (!stored) throw new Error("No user data");
-      const userData = JSON.parse(stored);
-      if (!userData?.token) throw new Error("No token found");
       const response = await validateToken(0);
       return response.data?.data as UserType;
     },
-    enabled: false,
+    enabled: !!user?.token,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
   });
 
   useEffect(() => {
-    const stored = localStorage.getItem("userData");
-    if (stored) refetch();
-  }, [refetch]);
-
-  useEffect(() => {
-    if (userType) {
-      if (userType.IsAdmin === 1) setLocation(RENDER_URL.ADMIN_DASHBOARD);
-      else if (userType.IsUser === 1) setLocation(RENDER_URL.STUDENT_DASHBOARD);
-    }
-  }, [userType]);
+    if (!user?.token || !userType || !localStorage.getItem("userData")) return;
+    if (userType.IsAdmin === 1) setLocation(RENDER_URL.ADMIN_DASHBOARD, { replace: true });
+    else if (userType.IsUser === 1) setLocation(RENDER_URL.STUDENT_DASHBOARD, { replace: true });
+  }, [user?.token, userType, setLocation]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,98 +212,59 @@ export default function AuthPage() {
 
   const inputClass =
     "w-full px-4 py-3 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent text-gray-900 placeholder-gray-400 transition-all duration-200 text-sm";
-  const labelClass = "block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5";
+  const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
   const selectClass = inputClass;
   const textareaClass = `${inputClass} min-h-[80px] resize-y`;
 
   return (
     <div className="studio-auth min-h-screen flex">
-      {/* Left — Brand panel (hidden on small screens) */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-teal-700 via-teal-600 to-teal-700 flex-col justify-between p-12 relative overflow-hidden">
-        {/* Background decoration */}
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-24 -left-24 w-96 h-96 bg-white/5 rounded-full" />
-          <div className="absolute top-1/3 -right-16 w-64 h-64 bg-white/5 rounded-full" />
-          <div className="absolute -bottom-16 left-1/4 w-80 h-80 bg-white/5 rounded-full" />
+      <aside className="auth-brand">
+        <div className="auth-wordmark"><Dumbbell size={26} /> FitwithPK</div>
+        <div className="auth-art" aria-hidden="true">
+          <svg viewBox="0 0 320 320" fill="none" strokeWidth="19">
+            {([["#c1fa63", 84], ["#47d9ba", 69], ["#a6eee0", 52]] as const).map(([tone, progress], i) => (
+              <g key={tone} transform="rotate(-90 160 160)" stroke={tone}>
+                <circle cx="160" cy="160" r={140 - i * 28} opacity=".12" />
+                <circle cx="160" cy="160" r={140 - i * 28} pathLength="100" strokeDasharray={progress + " 100"} strokeLinecap="round" />
+              </g>
+            ))}
+          </svg>
+          <Activity size={64} strokeWidth={2.2} />
         </div>
-
-        <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-16">
-            <div className="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-              <Dumbbell className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-white font-bold text-xl">FitwithPK</span>
-          </div>
-
-          <h1 className="text-5xl font-extrabold text-white leading-tight mb-6">
-            Your training,<br />
-            <span className="text-teal-200">in one place.</span>
-          </h1>
-          <p className="text-teal-100 text-lg leading-relaxed max-w-sm">
-            Keep your workouts, nutrition and coach feedback together.
-          </p>
+        <div className="auth-copy">
+          <h1>Your training,<br /><span>in one place.</span></h1>
+          <p>Follow your plan, track meals and workouts, and stay in touch with your coach.</p>
         </div>
+      </aside>
 
-        <div className="relative z-10 space-y-4">
-          {[
-            { icon: Zap, text: "Daily progress tracking" },
-            { icon: TrendingUp, text: "Personalised coach feedback" },
-            { icon: Dumbbell, text: "Workout & diet plans" },
-          ].map(({ icon: Icon, text }) => (
-            <div key={text} className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-white/15 rounded-lg flex items-center justify-center backdrop-blur-sm">
-                <Icon className="w-4 h-4 text-white" />
-              </div>
-              <span className="text-teal-100 text-sm font-medium">{text}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right — Form panel */}
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 bg-gray-50">
-        <div className="w-full max-w-md">
-          {/* Mobile logo */}
-          <div className="flex lg:hidden items-center gap-2 mb-8 justify-center">
-            <div className="w-9 h-9 bg-teal-600 rounded-xl flex items-center justify-center">
-              <Dumbbell className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-gray-900 font-bold text-xl">FitwithPK</span>
-          </div>
-
-          <div className="bg-white rounded-3xl shadow-lg border border-gray-200 p-5 sm:p-8">
-            <div className="mb-6">
-              <h2 className="text-2xl font-bold text-gray-900">
-                {activeTab === "login" ? "Welcome back" : "Create account"}
-              </h2>
-              <p className="text-gray-500 text-sm mt-1">
-                {activeTab === "login"
-                  ? "Sign in to see your plan and progress."
-                  : "Tell us about yourself so your coach can personalise your plan"}
-              </p>
-            </div>
-
-            {/* Tab switcher */}
-            <div className="flex bg-gray-100 rounded-xl p-1 mb-6 gap-1">
+      <main className="auth-main">
+        <div className="auth-shell">
+          <div className="auth-card">
+            <div className="auth-tabs" role="group" aria-label="Account access">
               {(["login", "signup"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => { setActiveTab(tab); setError(""); if (tab === "signup") setSignupStep(0); }}
-                  className={`flex-1 py-2 rounded-lg text-sm font-semibold transition-all duration-200 ${
-                    activeTab === tab
-                      ? "bg-white text-gray-900 shadow-sm"
-                      : "text-gray-500 hover:text-gray-700"
-                  }`}
-                >
+                <button key={tab} type="button" aria-pressed={activeTab === tab}
+                  onClick={() => {
+                    if (tab === activeTab && !showForgotPassword) return;
+                    setActiveTab(tab);
+                    setShowForgotPassword(false);
+                    setShowPassword(false);
+                    setError("");
+                  }}>
                   {tab === "login" ? "Log In" : "Sign Up"}
                 </button>
               ))}
+            </div>
+            <div className="auth-heading" aria-live="polite">
+              <h2>{activeTab === "signup" ? "Create your account" : showForgotPassword ? "Reset password" : "Welcome back"}</h2>
+              {activeTab === "signup" ? (
+                <p>Step {signupStep + 1} of {SIGNUP_STEPS.length} &middot; <strong>{SIGNUP_STEPS[signupStep]}</strong></p>
+              ) : !showForgotPassword && <p>Sign in to see your plan and progress.</p>}
             </div>
 
             {/* Error / success message */}
             {error && (
               <div
-                className={`mb-4 px-4 py-3 rounded-xl text-sm font-medium ${
+                role="alert" className={`mb-4 px-4 py-3 rounded-xl text-sm font-medium ${
                   error.startsWith("Registration successful")
                     ? "bg-green-50 text-green-700 border border-green-200"
                     : "bg-red-50 text-red-700 border border-red-200"
@@ -385,7 +341,7 @@ export default function AuthPage() {
                 <div>
                   <label htmlFor="login-email" className={labelClass}>{localPreview ? "Username or email" : "Email"}</label>
                   <input
-                    id="login-email"
+                    id="login-email" autoComplete="username"
                     type={localPreview ? "text" : "email"}
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
@@ -408,7 +364,7 @@ export default function AuthPage() {
                   </div>
                   <div className="relative">
                     <input
-                      id="login-password"
+                      id="login-password" autoComplete="current-password"
                       type={showPassword ? "text" : "password"}
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
@@ -418,7 +374,7 @@ export default function AuthPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -431,7 +387,7 @@ export default function AuthPage() {
                   className="w-full h-12 rounded-xl text-sm font-semibold mt-2"
                   disabled={loginMutation.isPending}
                 >
-                  {loginMutation.isPending ? "Signing in…" : "Sign In"}
+                  {loginMutation.isPending ? "Signing in…" : <>Sign In <ArrowRight size={18} /></>}
                 </Button>
 
                 <InstallAppButton />
@@ -439,17 +395,11 @@ export default function AuthPage() {
               )
             ) : (
               <form onSubmit={signupStep === SIGNUP_STEPS.length - 1 ? handleRegisterSubmit : nextStep} className="space-y-4">
-                {/* Step indicator */}
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-gray-500">
-                    Step {signupStep + 1} of {SIGNUP_STEPS.length} — {SIGNUP_STEPS[signupStep]}
-                  </span>
-                </div>
-                <div className="flex gap-1 mb-4">
+                <div className="auth-progress" aria-hidden="true">
                   {SIGNUP_STEPS.map((step, i) => (
                     <div
                       key={step}
-                      className={`h-1 flex-1 rounded-full ${i <= signupStep ? "bg-teal-600" : "bg-gray-200"}`}
+                      className={`h-1.5 flex-1 rounded-full ${i <= signupStep ? "bg-[#105e55]" : "bg-gray-200"}`}
                     />
                   ))}
                 </div>
@@ -457,8 +407,8 @@ export default function AuthPage() {
                 {signupStep === 0 && (
                   <>
                     <div>
-                      <label className={labelClass}>Full Name</label>
-                      <input
+                      <label htmlFor="signup-name" className={labelClass}>Full Name</label>
+                      <input id="signup-name" autoComplete="name"
                         type="text"
                         value={registerName}
                         onChange={(e) => setRegisterName(e.target.value)}
@@ -469,8 +419,8 @@ export default function AuthPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Email Address</label>
-                      <input
+                      <label htmlFor="signup-email" className={labelClass}>Email Address</label>
+                      <input id="signup-email" autoComplete="email"
                         type="email"
                         value={registerEmail}
                         onChange={(e) => setRegisterEmail(e.target.value)}
@@ -481,9 +431,9 @@ export default function AuthPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Password</label>
+                      <label htmlFor="signup-new-password" className={labelClass}>Password</label>
                       <div className="relative">
-                        <input
+                        <input id="signup-new-password" autoComplete="new-password"
                           type={showPassword ? "text" : "password"}
                           value={registerPassword}
                           onChange={(e) => setRegisterPassword(e.target.value)}
@@ -493,7 +443,7 @@ export default function AuthPage() {
                         />
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                         >
                           {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -502,8 +452,8 @@ export default function AuthPage() {
                     </div>
 
                     <div>
-                      <label className={labelClass}>Mobile Number</label>
-                      <input
+                      <label htmlFor="signup-tel" className={labelClass}>Mobile Number</label>
+                      <input id="signup-tel" autoComplete="tel"
                         type="tel"
                         value={registerMobile}
                         onChange={(e) => setRegisterMobile(e.target.value)}
@@ -727,11 +677,11 @@ export default function AuthPage() {
             )}
           </div>
 
-          <p className="text-center text-xs text-gray-400 mt-6">
+          <p className="text-center text-xs text-gray-500 mt-6">
             By continuing you agree to our Terms of Service & Privacy Policy
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

@@ -48,6 +48,7 @@ function WeightHistory({ records, last, select }: Pick<HealthData,"records"> & {
     x:100*(i+.5)/weights.length,
     y:50-72*(weight-(min+max)/2)/Math.max(max-min,1)
   }));
+  const columnWidth = Math.max(34, ...weights.map(w => String(w).length * 8 + 6));
   const line = points.map(p=>p.x+","+p.y).join(" ");
   const index = history.findIndex(r=>r.DateRange===last?.DateRange);
   const active = index<0 ? history.length-1 : index;
@@ -62,18 +63,27 @@ function WeightHistory({ records, last, select }: Pick<HealthData,"records"> & {
       <strong>{weights[active]} <small>kg</small></strong>
       {active>0 && <span className="weight-change">{delta>0?"+":""}{delta} kg since {date(0)}</span>}
     </div>
-    <div className="weight-plot">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <polygon points={points[0].x+",100 "+line+" "+points[points.length-1].x+",100"} fill="#c1fa63" opacity=".09"/>
-        <polyline points={line} fill="none" stroke="#c1fa63" vectorEffect="non-scaling-stroke" strokeWidth="2.5" strokeLinejoin="round"/>
-      </svg>
-      {history.map((row,i)=><button type="button" key={row.DateRange}
-        aria-label={date(i)+", "+weights[i]+" kg"} aria-pressed={i===index}
-        onClick={()=>select(row===records.at(-1)?"latest":row.DateRange!)}>
-        <i style={{top:points[i].y+"%"}}/>
-      </button>)}
+    <div className="weight-scroll">
+      <div style={{minWidth: weights.length * columnWidth}}>
+        <div className="weight-plot">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points={points[0].x+",100 "+line+" "+points[points.length-1].x+",100"} fill="#c1fa63" opacity=".09"/>
+            <polyline points={line} fill="none" stroke="#c1fa63" vectorEffect="non-scaling-stroke" strokeWidth="2.5" strokeLinejoin="round"/>
+          </svg>
+          {history.map((row,i)=><button type="button" key={row.DateRange}
+            aria-label={date(i)+", "+weights[i]+" kg"} aria-pressed={i===index}
+            onClick={()=>select(row===records.at(-1)?"latest":row.DateRange!)}>
+            <span className="weight-value" style={{top:points[i].y+"%"}}>{weights[i]}</span>
+            <i style={{top:points[i].y+"%"}}/>
+          </button>)}
+        </div>
+        <div className="weight-dates" aria-hidden="true">
+          {history.map((row,i)=><span key={row.DateRange} className={i===index ? "selected" : undefined}>
+            {moment(row.DateRange,"DD-MM-YYYY").format("D MMM").replace(" ", "\n")}
+          </span>)}
+        </div>
+      </div>
     </div>
-    <div className="flex justify-between gap-2"><span>{date(0)}</span>{history.length>1 && <span>{date(history.length-1)}</span>}</div>
     <div className="weight-hint">{index<0?"Showing the latest recorded weight. ":""}Tap a point to view that week’s measurements.</div>
   </section>;
 }

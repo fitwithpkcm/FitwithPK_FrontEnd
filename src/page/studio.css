@@ -1,4 +1,4 @@
-.studio.studio, .studio-auth > :last-child, .studio.intake main {
+.studio.studio, .studio.intake main {
   background-color: #f3f7f6;
 }
 .dark .studio.h-full, .dark .studio.intake main { background-color: #101d23 }
@@ -45,16 +45,87 @@
 .studio-team .grid > div { min-width: 0; overflow-wrap: anywhere }
 .intake [role=tablist] { background: #dfece9; height: auto }
 .intake [role=tab][data-state=inactive] { color: #365551 }
-.studio-auth > :first-child {
-  background: radial-gradient(ellipse at 90% 80%, #18534d, transparent 65%), #101d23;
-  padding: clamp(48px, 7vw, 120px);
+
+/* Account access */
+.studio-auth {
+  min-height: 100dvh;
+  background: #f3f7f6;
+  color: #101d23;
+  color-scheme: light;
 }
-.studio-auth > :first-child > :first-child > div {
-  background: transparent;
-  border: 1px solid #c1fa632b;
+.auth-brand {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-self: flex-start;
+  width: 46%;
+  height: 100dvh;
+  min-height: 620px;
+  padding: clamp(32px, 5vh, 68px) 5vw;
+  background: radial-gradient(ellipse at 75% 42%, #164842, transparent 70%), #101d23;
+  color: white;
 }
-.studio-auth h1 { font-size: clamp(44px, 5vw, 84px); line-height: 1.04; letter-spacing: -.055em }
-.studio-auth h1 span, .studio-auth > :first-child svg { color: #c1fa63 }
-.studio-auth h2 { letter-spacing: -.035em }
-.studio-auth button[type=submit] { background: #105e55; color: white; min-height: 46px }
-.studio-auth button[type=submit]:hover { background: #104942 }
+.auth-wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+.auth-wordmark svg,.auth-copy span { color: #c1fa63 }
+.auth-art {
+  position: relative;
+  align-self: center;
+  width: min(41vh, 30vw, 410px);
+  filter: drop-shadow(0 10px 24px #051c1b44);
+}
+.auth-art > svg:first-child { width: 100% }
+.auth-art > svg:last-child {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 23%;
+  height: 23%;
+}
+.auth-copy h1 { font-size: clamp(44px, min(5vw, 8vh), 84px); font-weight: 800; line-height: 1.02; letter-spacing: -.055em }
+.auth-copy p { margin-top: 18px; max-width: 400px; color: #c3d7d4; line-height: 1.6 }
+.auth-main { flex: 1; min-width: 0; display: flex; padding: 36px 24px }
+.auth-shell { width: min(100%, 470px); margin: auto }
+.auth-card {
+  background: white;
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid #dfeae7;
+  border-radius: 26px;
+  box-shadow: 0 16px 54px #103d3510;
+}
+.auth-tabs { display: flex; background: #eff4f2; border-radius: 14px; padding: 4px }
+.auth-tabs button { flex: 1; min-height: 42px; color: #526461; font-size: 14px; font-weight: 650; border-radius: 11px }
+.auth-tabs button[aria-pressed=true] { background: white; color: #105e55; box-shadow: 0 2px 6px #143d381a }
+.auth-heading { margin: 26px 0 22px }
+.auth-heading h2 { font-size: clamp(25px, 3vw, 32px); line-height: 1.2; font-weight: 750; letter-spacing: -.045em }
+.auth-heading p { color: #566965; margin-top: 7px; font-size: 14px }
+.auth-heading strong,.auth-card button.text-teal-600 { color: #105e55 }
+.auth-progress { display: flex; gap: 5px; padding-bottom: 5px }
+.auth-card input:not([type=checkbox],[type=radio]),.auth-card select,.auth-card textarea {
+  background: #fbfdfc;
+  border-color: #cfddda;
+  min-height: 48px;
+  min-width: 0;
+}
+.auth-card input::placeholder,.auth-card textarea::placeholder { color: #697b78 }
+.auth-card button[type=submit] { background: #105e55; color: white; min-height: 48px }
+.auth-card button[type=submit]:hover { background: #104942 }
+.auth-card button:has(> .lucide-eye),.auth-card button:has(> .lucide-eye-off) { padding: 12px; right: 2px; color: #526461 }
+@media (max-width: 900px) {
+  .studio-auth { flex-direction: column }
+  .auth-brand { position: static; width: 100%; height: auto; min-height: 0; padding: calc(28px + env(safe-area-inset-top)) 20px 62px; align-items: center }
+  .auth-art,.auth-copy { display: none }
+  .auth-main { margin-top: -36px; padding: 0 16px calc(24px + env(safe-area-inset-bottom)) }
+  .auth-shell { margin-block: 0 }
+  .auth-card { padding: 22px 18px; border-radius: 22px }
+  .auth-card :is(input, select, textarea) { font-size: 16px }
+  .auth-heading { margin: 22px 0 18px }
+}

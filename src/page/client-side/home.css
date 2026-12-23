@@ -91,7 +91,16 @@
 .weight-story strong {color:white;font-size:34px;margin:6px 0}
 .weight-story small {font-size:16px;letter-spacing:0}
 .weight-change {background:#ffffff10;border-radius:10px;padding:4px 8px;font-weight:600}
-.weight-plot {position:relative;display:flex;height:94px;margin:6px 0;background:repeating-linear-gradient(to bottom,#ffffff15 0 1px,transparent 1px 31px)}
+.weight-scroll {overflow-x:auto;padding-top:14px;container-type:inline-size}
+.weight-dates {display:flex;font-size:11px;line-height:1.35;text-align:center}
+.weight-dates span {flex:1;white-space:nowrap}
+.weight-dates .selected {color:#c1fa63;font-weight:700}
+@container (max-width:380px) {
+  .weight-dates span {white-space:pre-line}
+}
+.weight-plot {position:relative;display:flex;height:112px;margin:6px 0;background:repeating-linear-gradient(to bottom,#ffffff15 0 1px,transparent 1px 37px)}
+.weight-value {position:absolute;left:50%;transform:translate(-50%,calc(-100% - 13px));color:white;font-size:12px;line-height:15px;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #10242c}
+.weight-plot button[aria-pressed=true] .weight-value {color:#c1fa63;font-weight:800}
 .weight-plot svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .weight-plot button {position:relative;flex:1;border-radius:10px}
 .weight-plot button:hover {background:#ffffff0d}
