@@ -4,6 +4,7 @@ export interface ILoginUserData {
 }
 
 export interface Info {
+    guestFeatures?: string[]
     IdUser?: number
     EmailID: string
     FirstName: string

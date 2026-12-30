@@ -1,3 +1,5 @@
+import { useAuth } from "../../hooks/use-auth";
+import { visiblePages } from "../../lib/guest";
 import { Link, useLocation } from "wouter";
 import { Home, BarChart, Apple, UtensilsCrossed, Settings, Dumbbell } from "lucide-react";
 import { RENDER_URL } from "../../common/Urls";
@@ -5,6 +7,12 @@ import React from "react";
 
 export function MobileNav() {
   const [location] = useLocation();
+  const { user, logoutMutation } = useAuth();
+  const features = user?.info?.guestFeatures;
+  if (features) return <nav className="fixed bottom-0 inset-x-0 z-30 border-t bg-background flex justify-around py-4 text-xs font-medium">
+    {visiblePages(features).map(p=><Link key={p.key} href={p.path} className={location===p.path ? "font-bold text-primary underline underline-offset-4" : ""}>{p.label}</Link>)}
+    <button onClick={()=>logoutMutation.mutate()}>Sign out</button>
+  </nav>;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-20">

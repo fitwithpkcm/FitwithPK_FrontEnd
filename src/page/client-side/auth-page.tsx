@@ -129,7 +129,7 @@ export default function AuthPage() {
           else setLocation(RENDER_URL.STUDENT_DASHBOARD);
         },
         onError: (error) => {
-          setError("Invalid email or password. Please try again.");
+          setError("Invalid email, username or password. Please try again.");
         },
       }
     );
@@ -339,14 +339,14 @@ export default function AuthPage() {
               ) : (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label htmlFor="login-email" className={labelClass}>{localPreview ? "Username or email" : "Email"}</label>
+                  <label htmlFor="login-email" className={labelClass}>Email or guest username</label>
                   <input
                     id="login-email" autoComplete="username"
-                    type={localPreview ? "text" : "email"}
+                    type="text" autoCapitalize="none"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     className={inputClass}
-                    placeholder={localPreview ? "Username or email" : "you@example.com"}
+                    placeholder="Email or guest username"
                     required
                   />
                 </div>

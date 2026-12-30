@@ -106,3 +106,9 @@
 @media(max-width:640px){
   .rs-sheet[role=dialog] {top:auto;bottom:0;transform:translateX(-50%);border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom))}
 }
+
+@media (max-width: 480px) {
+  .roster header>div:has(.rs-add + .rs-add) {flex-wrap:wrap;height:auto;padding-block:10px}
+  .roster header:has(.rs-add + .rs-add) h1 {flex:1 0 70%}
+  .roster header .rs-add {flex:1;white-space:nowrap;padding-inline:8px}
+}

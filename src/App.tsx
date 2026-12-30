@@ -1,3 +1,6 @@
+import { useAuth } from "./hooks/use-auth";
+import { visiblePages } from "./lib/guest";
+import { MobileNav } from "./components/layout/mobile-nav";
 import React, { useEffect, useState, Component, ReactNode } from 'react'
 import { Switch, Route, Redirect, useLocation } from "wouter";
 import { BrowserRouter } from 'react-router-dom';
@@ -76,7 +79,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { crashed: boo
 
 function Router() {
   console.log("Router rendering");
-  const [, navigate] = useLocation();
+  const [path, navigate] = useLocation();
+  const { user, logoutMutation } = useAuth();
 
   // Consume any pending navigation written by the SW on notification click.
   // Runs on mount (app was closed → opened fresh) AND on every visibility
@@ -112,6 +116,25 @@ function Router() {
     navigator.serviceWorker?.addEventListener('message', handler);
     return () => navigator.serviceWorker?.removeEventListener('message', handler);
   }, [navigate]);
+
+  if (user?.info?.guestFeatures) {
+    const pages = visiblePages(user.info.guestFeatures);
+    const page = pages.find(p => p.path === path);
+    if (!pages.length) return <button onClick={()=>logoutMutation.mutate()}>Sign out</button>;
+    if (!page) return <Redirect to={pages[0].path} />;
+    if (page.key === "diet") return <MealTrackingPage />;
+    if (page.key === "workout") return <WorkoutTrackingPage />;
+    if (page.key === "nutriswap") return <NutritionPage />;
+    return <main className="mx-auto max-w-lg p-6 pt-16 pb-28">
+      <p className="text-sm text-muted-foreground">Guest account</p>
+      <h1 className="text-3xl font-bold mt-2 mb-6">Welcome, {user.info.FirstName}</h1>
+      {pages.length === 1 && <p>Your coach hasn’t enabled any plans or tools yet.</p>}
+      {pages.slice(1).map(p=><button className="block w-full text-left rounded-xl border p-5 mb-3 font-semibold" key={p.key} onClick={()=>navigate(p.path)}>
+        {p.label} <span className="float-right">→</span>
+      </button>)}
+      <MobileNav />
+    </main>;
+  }
 
   return (
     <Switch>

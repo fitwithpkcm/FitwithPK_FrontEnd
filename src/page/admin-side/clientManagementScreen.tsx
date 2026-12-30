@@ -1,3 +1,4 @@
+import { GuestManager } from "./GuestManager";
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpDown, CalendarClock, Check, ClipboardCheck, Dumbbell, MessageCircle, MoreHorizontal, Search, UserPlus, Utensils, X } from "lucide-react";
 import moment from "moment";
@@ -195,6 +196,7 @@ export default function ClientManagementScreen() {
     <header><div className="rs-width">
       <button aria-label="Dashboard" onClick={()=>navigate(routes.ADMIN_DASHBOARD)}><ArrowLeft size={20}/></button>
       <h1>Clients</h1>
+      {Number(user?.info?.IsAdmin)===1 && <GuestManager onSaved={()=>roster.refetch()} />}
       <button className="rs-add" onClick={()=>setShowAddModal(true)}><UserPlus size={17}/> Add client</button>
     </div></header>
     <div className="rs-sticky">
