@@ -633,7 +633,7 @@ export default function HomePage() {
               {theme === "dark" ? <Sun size={18}/> : <Moon size={18}/>}
             </button>
             <NotificationPopover />
-            <Link aria-label="Edit profile" href={RENDER_URL.STUDENT_ONBOARD}>
+            <Link aria-label="Profile" href={user?.info?.guestFeatures ? RENDER_URL.STUDENT_PROFILE : RENDER_URL.STUDENT_ONBOARD}>
               {user?.info?.FirstName?.[0]}{user?.info?.LastName?.[0]}
             </Link>
           </div>

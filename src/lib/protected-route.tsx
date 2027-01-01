@@ -45,7 +45,7 @@ export function ClientRoute({
   const { data: profileData, isLoading: profileLoading } = useQuery<any>({
     queryKey: ["onboarduser-attributes"],
     queryFn: () => fetchOnBoardUserAttributes(null).then((res: any) => res.data?.data ?? null),
-    enabled: !!user,
+    enabled: !!user && !user.info.guestFeatures,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -64,7 +64,7 @@ export function ClientRoute({
   const profileIncomplete = profileData != null && !profileComplete;
   const isOnboardRoute = path === RENDER_URL.STUDENT_ONBOARD;
 
-  if (profileIncomplete && !isOnboardRoute) {
+  if (!user.info.guestFeatures && profileIncomplete && !isOnboardRoute) {
     return <Route path={path}><Redirect to={RENDER_URL.STUDENT_ONBOARD} /></Route>;
   }
 

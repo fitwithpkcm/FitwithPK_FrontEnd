@@ -220,7 +220,7 @@ export default function ProfilePage() {
                 <button className="rt-avatar" aria-label="Profile photo preview" onClick={()=>profilePhotoPreview?setShowProfilePhotoPreview(true):document.getElementById("profile-photo-input")?.click()}>
                   {profilePhotoPreview?<img src={profilePhotoPreview} alt="Preview"/>:name[0]?.toUpperCase()||"—"}
                 </button>
-                <div><h2>{name||"My account"}</h2><p>{loggedUserDetails.EmailID}</p>
+                <div><h2>{name||"My account"}</h2><p>{user?.info?.guestFeatures ? "Guest account" : loggedUserDetails.EmailID}</p>
                   <label className="rt-photo">Preview photo
                     <input hidden id="profile-photo-input" type="file" accept="image/*" onChange={e=>{
                       const file=e.target.files?.[0];if(file)setProfilePhotoPreview(URL.createObjectURL(file));
@@ -282,7 +282,7 @@ export default function ProfilePage() {
                 <button onClick={()=>navigate(RENDER_URL.STUDENT_SUPPLEMENTS)}>Supplements</button>
                 <NotificationPopover profile />
                 <button onClick={()=>setThemeSettingsOpen(true)}>Theme & appearance</button>
-                <button onClick={()=>navigate(RENDER_URL.STUDENT_ONBOARD)}>Intake form</button>
+                {!user?.info?.guestFeatures && <button onClick={()=>navigate(RENDER_URL.STUDENT_ONBOARD)}>Intake form</button>}
                 <button disabled={logoutMutation.isPending} onClick={handleLogout}>{logoutMutation.isPending?"Logging out…":"Log out"}</button>
               </div>
             </section>

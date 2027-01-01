@@ -5,7 +5,7 @@ import { guestPages } from "../../lib/guest";
 import { httpCall } from "../../services/HttpService";
 
 type Guest = { id?: number; username: string; features: string[] };
-const blank: Guest = { username: "", features: [] };
+const blank: Guest = { username: "", features: ["all"] };
 const request = (data: object) => httpCall({method:"post",url:"/user/guests",data});
 
 export function GuestManager({onSaved}:{onSaved:()=>void}) {
@@ -65,13 +65,19 @@ export function GuestManager({onSaved}:{onSaved:()=>void}) {
           </label>
           <fieldset>
             <legend className="font-semibold mb-2">Allowed features</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <label className="flex items-center gap-2 mb-2">
+              <input type="checkbox" checked={guest.features.includes("all")}
+                onChange={e=>setGuest({...guest,features:e.target.checked ? ["all"] : []})}/>
+              All client features
+            </label>
+            <p className="text-muted-foreground mb-2">Guests skip the intake form and sign in with their username and password.</p>
+            {!guest.features.includes("all") && <div className="grid grid-cols-2 gap-2">
               {guestPages.map(({key,label})=><label key={key} className="border rounded-lg flex gap-2 p-3">
                 <input type="checkbox" checked={guest.features.includes(key)} onChange={e=>setGuest({...guest,
                   features:e.target.checked ? [...guest.features,key] : guest.features.filter(f=>f!==key)
                 })}/>{label}
               </label>)}
-            </div>
+            </div>}
           </fieldset>
           <button disabled={!guest.id && !guest.features.length} className="rounded-lg p-3 bg-primary text-primary-foreground disabled:opacity-50">
             {busy ? "Saving…" : !guest.id ? "Create guest" : guest.features.length ? "Save changes" : "Suspend access"}

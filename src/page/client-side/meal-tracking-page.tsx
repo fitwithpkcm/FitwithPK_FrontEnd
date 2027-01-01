@@ -479,7 +479,7 @@ export default function MealTrackingPage() {
   // ── coach-set daily calorie / macro target ───────────────────
   const { data: dietTargetRow } = useQuery<IdDietPlan | null>({
     queryKey: ["my-diet-target"],
-    enabled: !user?.info?.guestFeatures,
+    enabled: !user?.info?.guestFeatures || user.info.guestFeatures.includes("all"),
     queryFn: async () => {
       try {
         const res = await getDietPlan(null) as { data: { data: IdDietPlan[] } };

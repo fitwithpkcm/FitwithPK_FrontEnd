@@ -117,8 +117,18 @@ function Router() {
     return () => navigator.serviceWorker?.removeEventListener('message', handler);
   }, [navigate]);
 
-  if (user?.info?.guestFeatures) {
-    const pages = visiblePages(user.info.guestFeatures);
+  const guestFeatures = user?.info?.guestFeatures;
+  if (guestFeatures?.includes("all")) {
+    const clientPaths: string[] = [
+      RENDER_URL.STUDENT_DASHBOARD, RENDER_URL.STUDENT_UPDATES,
+      RENDER_URL.STUDENT_MEAL_TRACKING, RENDER_URL.STUDENT_WORKOUT,
+      RENDER_URL.STUDENT_NUTRI_SWAP, RENDER_URL.STUDENT_PROFILE,
+      RENDER_URL.STUDENT_HABITS, RENDER_URL.STUDENT_SUPPLEMENTS,
+      RENDER_URL.STUDENT_NOTIFICATIONS,
+    ];
+    if (!clientPaths.includes(path)) return <Redirect to={RENDER_URL.STUDENT_DASHBOARD} />;
+  } else if (guestFeatures) {
+    const pages = visiblePages(guestFeatures);
     const page = pages.find(p => p.path === path);
     if (!pages.length) return <button onClick={()=>logoutMutation.mutate()}>Sign out</button>;
     if (!page) return <Redirect to={pages[0].path} />;
@@ -127,7 +137,7 @@ function Router() {
     if (page.key === "nutriswap") return <NutritionPage />;
     return <main className="mx-auto max-w-lg p-6 pt-16 pb-28">
       <p className="text-sm text-muted-foreground">Guest account</p>
-      <h1 className="text-3xl font-bold mt-2 mb-6">Welcome, {user.info.FirstName}</h1>
+      <h1 className="text-3xl font-bold mt-2 mb-6">Welcome, {user?.info.FirstName}</h1>
       {pages.length === 1 && <p>Your coach hasn’t enabled any plans or tools yet.</p>}
       {pages.slice(1).map(p=><button className="block w-full text-left rounded-xl border p-5 mb-3 font-semibold" key={p.key} onClick={()=>navigate(p.path)}>
         {p.label} <span className="float-right">→</span>
